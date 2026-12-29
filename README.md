@@ -12,6 +12,23 @@ The shopping dashboard at `http://127.0.0.1:8000/dashboard.html` is available wi
 
 The server creates `data/nova_hive.sqlite3` automatically. Set `NOVA_HIVE_DATABASE` to change the database path, or set `HOST` and `PORT` to change the listening address.
 
+## Production deployment
+
+The Vercel project serves the static storefront; it does not run this project's `server.py` as a persistent HTTP server. The frontend calls same-origin `/api/...` URLs. `vercel.mjs` proxies those requests to the API origin configured in Vercel's `NOVA_HIVE_API_ORIGIN` environment variable, so production browser requests stay on the Vercel origin and do not need CORS or cross-site cookies. For local development, the Python server continues to serve the frontend and API together.
+
+1. Push the project changes to the Git repository connected to Vercel. The Vercel deployment excludes `.env`, the local database, and Python source files.
+2. In Render, create a Blueprint from that same repository and apply `render.yaml`. This starts `server.py` on Render's supplied port and binds to `0.0.0.0`. The blueprint uses a paid Starter web service and a persistent disk mounted at `/var/data`; SQLite is configured at `/var/data/nova_hive.sqlite3`. Do not remove the disk or scale this SQLite service to multiple instances. Copy the actual public URL assigned by Render.
+3. In Vercel Project Settings, add the environment variable `NOVA_HIVE_API_ORIGIN` with the actual Render service origin (scheme and hostname only, no path or trailing slash). Redeploy Vercel after setting it. No backend URL is assumed in the project source.
+4. In the Render service's Environment settings, add the SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_USE_SSL`) and Google OAuth secrets (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`). Keep them in Render's server-side environment only. The project `.env` is local-only and ignored by deployments.
+5. In Google Cloud Console, add this authorized redirect URI to the OAuth client:
+
+   `https://nova-hive-rdxi.vercel.app/api/auth/google/callback`
+
+   The production backend uses the Vercel URL as `PUBLIC_BASE_URL`, so password-reset links and Google callbacks return to the storefront.
+6. Check `https://nova-hive-rdxi.vercel.app/api/health`; it should return `{"status":"ok"}`. This check also verifies that the backend can query its database.
+
+The existing local SQLite database is not uploaded or copied automatically. Before enabling production account access, make a private backup and securely migrate that database to `/var/data/nova_hive.sqlite3` on the Render disk; never commit or upload the database through the Vercel static deployment. The live Vercel deployment must be redeployed with `.vercelignore` and the `/data/...` block in `vercel.mjs` to stop serving the old static data path.
+
 ### Configure email locally
 
 The server reads `.env` from the project folder at startup. Create your private config from the template:
@@ -32,7 +49,7 @@ Restart `py server.py` after editing `.env`. To test delivery, register a new ac
 Google sign-in uses the existing Python server and SQLite account/session database. In Google Cloud Console, configure the OAuth consent screen and create an OAuth client ID for a **Web application**. Add this exact authorized redirect URI:
 
 - Local: `http://127.0.0.1:8000/api/auth/google/callback`
-- Production: `https://novahive.com/api/auth/google/callback`
+- Production: `https://nova-hive-rdxi.vercel.app/api/auth/google/callback`
 
 Put the resulting client ID and client secret in the local `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Keep the client secret server-side; never add it to HTML or JavaScript. Restart the server after changing the values. Google sign-in requires network access to Google OAuth endpoints.
 

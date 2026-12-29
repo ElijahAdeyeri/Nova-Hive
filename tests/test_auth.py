@@ -115,6 +115,23 @@ class AuthenticationTests(unittest.TestCase):
             self.assertIn("HttpOnly", headers["Set-Cookie"])
             return result["user"]
 
+    def test_health_endpoint_reports_database_readiness(self):
+        status, result, _ = self.request("/api/health")
+        self.assertEqual(status, 200)
+        self.assertEqual(result, {"status": "ok"})
+
+    def test_production_origin_is_accepted_through_trusted_proxy(self):
+        production_origin = "https://nova-hive-rdxi.vercel.app"
+        with patch.object(server, "PUBLIC_BASE_URL", production_origin), patch.object(
+            server, "TRUST_PROXY", True
+        ):
+            status, result, headers = self.request(
+                "/api/logout", {}, origin=production_origin
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(result, {"user": None})
+        self.assertIn("; Secure", headers["Set-Cookie"])
+
     def test_registration_login_session_and_logout(self):
         account = {"name": "Nova Shopper", "email": "SHOPPER@example.com", "password": "A secure password1!"}
         with patch("server.SMTP_HOST", "smtp.example.test"), patch(
@@ -279,6 +296,12 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(status, 404)
         status, _, _ = self.request("/{}/".format(private_directory))
         self.assertEqual(status, 404)
+        with tempfile.TemporaryDirectory(dir=server.ROOT / "data") as data_directory:
+            private_file = Path(data_directory) / "nova_hive.sqlite3"
+            private_file.write_bytes(b"private test data")
+            private_path = private_file.relative_to(server.ROOT).as_posix()
+            status, _, _ = self.request("/" + private_path)
+            self.assertEqual(status, 404)
 
     def test_dashboard_is_available_to_guests_and_signed_in_users(self):
         self.assertIsNone(self.request("/api/me")[1]["user"])

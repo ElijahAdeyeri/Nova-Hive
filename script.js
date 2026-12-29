@@ -246,7 +246,6 @@ const emailVerifyError = document.querySelector("[data-email-verify-error]");
 let authMode = "login";
 let currentUser = null;
 let currentProfile = null;
-let authLoadError = null;
 let authSuccessAction = "dashboard";
 let passwordResetMode = "request";
 let pendingVerificationToken = null;
@@ -256,12 +255,46 @@ let pendingFirstNameProfile = null;
 let authNoticeReturnDialog = null;
 let authNoticeAction = null;
 const dismissedProfileCompletionThisSession = new Set();
-const authServerHelp = "The sign-in server isn't available at this address. In the project folder run `py server.py`, then open http://127.0.0.1:8000 (not VS Code Live Server or a file:// link).";
+const authRequestHelp = "We couldn't complete that request. Please try again in a moment.";
+const signInUnavailableHelp = "Sign-in is temporarily unavailable. Please try again shortly.";
+
+function requestFailureMessage(path) {
+    return path === "/api/login" ? signInUnavailableHelp : authRequestHelp;
+}
+
+async function apiFetch(path, options, timeoutMs = 30000) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        return await fetch(path, Object.assign({}, options, { signal: controller.signal }));
+    } catch (error) {
+        if (error.name === "AbortError") {
+            throw new Error(requestFailureMessage(path));
+        }
+        throw error;
+    } finally {
+        window.clearTimeout(timeoutId);
+    }
+}
+
+async function checkServerHealth() {
+    const response = await apiFetch("/api/health", {
+        credentials: "same-origin",
+        cache: "no-store"
+    }, 15000);
+    if (!response.ok || !(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
+        throw new Error(authRequestHelp);
+    }
+    const result = await response.json();
+    if (result.status !== "ok") {
+        throw new Error(authRequestHelp);
+    }
+}
 
 async function authRequest(path, payload) {
     let response;
     try {
-        response = await fetch(path, {
+        response = await apiFetch(path, {
             method: payload ? "POST" : "GET",
             credentials: "same-origin",
             headers: payload ? { "Content-Type": "application/json" } : {},
@@ -269,15 +302,18 @@ async function authRequest(path, payload) {
         });
     } catch (error) {
         if (error instanceof TypeError) {
-            throw new Error(authServerHelp);
+            throw new Error(requestFailureMessage(path));
         }
         throw error;
     }
     if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
-        throw new Error(authServerHelp);
+        throw new Error(requestFailureMessage(path));
     }
     const result = await response.json();
     if (!response.ok) {
+        if (path === "/api/login" && response.status >= 500) {
+            throw new Error(signInUnavailableHelp);
+        }
         const error = new Error(result.error || "Authentication request failed.");
         error.status = response.status;
         throw error;
@@ -288,7 +324,7 @@ async function authRequest(path, payload) {
 async function profileRequest(payload) {
     let response;
     try {
-        response = await fetch("/api/profile", {
+        response = await apiFetch("/api/profile", {
             method: payload ? "PUT" : "GET",
             credentials: "same-origin",
             headers: payload ? { "Content-Type": "application/json" } : {},
@@ -296,12 +332,12 @@ async function profileRequest(payload) {
         });
     } catch (error) {
         if (error instanceof TypeError) {
-            throw new Error(authServerHelp);
+            throw new Error(authRequestHelp);
         }
         throw error;
     }
     if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
-        throw new Error(authServerHelp);
+        throw new Error(authRequestHelp);
     }
     const result = await response.json();
     if (!response.ok) {
@@ -617,6 +653,10 @@ function showAuthNotice(title, message, returnDialog, action) {
 function showAuthFailure(error, returnDialog) {
     let title = "We couldn't complete that";
     let action = null;
+    const connectionFailed = (
+        error.message === authRequestHelp
+        || error.message === signInUnavailableHelp
+    );
     if (error.status === 404) {
         title = returnDialog === passwordResetDialog ? "Email address not found" : "Account not found";
         if (returnDialog === loginDialog || returnDialog === passwordResetDialog) {
@@ -632,14 +672,17 @@ function showAuthFailure(error, returnDialog) {
         action = "signin";
     } else if (error.status === 429) {
         title = "Please wait a moment";
-    } else if (error.message.indexOf("server isn't available") !== -1) {
-        title = "Sign-in server is offline";
+    } else if (connectionFailed) {
+        title = "Please try again";
     } else if (error.status === 502 || error.status === 503) {
         title = "Email delivery isn't ready";
     } else if (error.status === 403) {
         title = "Verify your email first";
     }
-    if ((error.status === 429 || error.status === 502 || error.status === 503) && returnDialog === loginDialog) {
+    if (
+        (error.status === 429 || error.status === 502 || error.status === 503 || connectionFailed)
+        && returnDialog === loginDialog
+    ) {
         const inlineError = loginDialog.querySelector("[data-auth-error]");
         if (inlineError) {
             inlineError.textContent = error.message;
@@ -956,9 +999,6 @@ if (authToggle) {
         if (loginDialog && typeof loginDialog.showModal === "function") {
             loginDialog.showModal();
             loginEmailInput.focus();
-            if (authLoadError) {
-                showAuthFailure(new Error(authLoadError), loginDialog);
-            }
         } else {
             window.location.href = "index.html?auth=1";
         }
@@ -1254,7 +1294,8 @@ if (verificationToken && emailVerifyDialog) {
     removeAuthTokenFromAddress();
 }
 
-authRequest("/api/me")
+checkServerHealth()
+    .then(() => authRequest("/api/me"))
     .then(async (result) => {
         displayUser(result.user);
         loadPreferences(result.user);
@@ -1279,10 +1320,9 @@ authRequest("/api/me")
     .catch(() => {
         displayUser(null);
         loadProfile();
-        authLoadError = authServerHelp;
         if (loginDialog && authQuery.has("auth")) {
             loginDialog.showModal();
-            showAuthFailure(new Error(authLoadError), loginDialog);
+            loginEmailInput.focus();
         }
     });
 

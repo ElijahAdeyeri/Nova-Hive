@@ -54,7 +54,10 @@ def load_environment_file(path):
 load_environment_file(ROOT / ".env")
 
 DATABASE_PATH = Path(os.environ.get("NOVA_HIVE_DATABASE", ROOT / "data" / "nova_hive.sqlite3"))
-HOST = os.environ.get("HOST", "127.0.0.1")
+APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+HOST = os.environ.get(
+    "HOST", "0.0.0.0" if APP_ENV == "production" else "127.0.0.1"
+)
 PORT = int(os.environ.get("PORT", "8000"))
 SESSION_LIFETIME = 7 * 24 * 60 * 60
 VERIFICATION_LIFETIME = 24 * 60 * 60
@@ -73,7 +76,9 @@ SMTP_USERNAME = os.environ.get("SMTP_USERNAME", "").strip()
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SMTP_FROM", SMTP_USERNAME).strip()
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "").lower() in ("1", "true", "yes")
-PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+PUBLIC_BASE_URL = os.environ.get(
+    "PUBLIC_BASE_URL", "https://nova-hive-rdxi.vercel.app"
+).rstrip("/")
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
@@ -418,6 +423,15 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         translated = Path(super().translate_path(path)).resolve()
+        if translated.name == ".env" or translated.name.startswith(".env."):
+            return str(ROOT / "__private__")
+        private_data_directory = (ROOT / "data").resolve()
+        try:
+            translated.relative_to(private_data_directory)
+        except ValueError:
+            pass
+        else:
+            return str(private_data_directory / "__private__")
         database_directory = DATABASE_PATH.parent.resolve()
         if database_directory != ROOT.resolve():
             try:
@@ -468,17 +482,30 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
         if not origin:
             return True
         parsed_origin = urlsplit(origin)
-        return parsed_origin.netloc == self.headers.get("Host") and parsed_origin.scheme in ("http", "https")
+        allowed_hosts = {self.headers.get("Host", "").lower()}
+        if TRUST_PROXY:
+            allowed_hosts.add(urlsplit(PUBLIC_BASE_URL).netloc.lower())
+            allowed_hosts.add(self.headers.get("X-Forwarded-Host", "").lower())
+        return (
+            parsed_origin.netloc.lower() in allowed_hosts
+            and parsed_origin.scheme in ("http", "https")
+        )
 
     def session_cookie(self, token, max_age):
-        secure = self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+        secure = (
+            self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+            or (TRUST_PROXY and urlsplit(PUBLIC_BASE_URL).scheme == "https")
+        )
         value = f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"
         if secure:
             value += "; Secure"
         return ("Set-Cookie", value)
 
     def google_state_cookie(self, state, max_age):
-        secure = self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+        secure = (
+            self.headers.get("X-Forwarded-Proto", "").lower() == "https"
+            or (TRUST_PROXY and urlsplit(PUBLIC_BASE_URL).scheme == "https")
+        )
         value = (
             f"{GOOGLE_OAUTH_STATE_COOKIE}={state}; Path=/; HttpOnly; "
             f"SameSite=Lax; Max-Age={max_age}"
@@ -591,6 +618,16 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         request_path = urlsplit(self.path).path
+        if request_path == "/api/health":
+            try:
+                with database_connection() as connection:
+                    connection.execute("SELECT 1").fetchone()
+            except sqlite3.Error as error:
+                self.log_error("Health check database failure: %s", error)
+                self.send_json(503, {"status": "unavailable", "error": "Database unavailable."})
+            else:
+                self.send_json(200, {"status": "ok"})
+            return
         if request_path == "/api/exchange-rates":
             try:
                 self.send_json(200, current_exchange_rates())

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: nova-hive-rdxi-api
+    runtime: python
+    plan: starter
+    buildCommand: python -m py_compile server.py
+    startCommand: python server.py
+    healthCheckPath: /api/health
+    disk:
+      name: nova-hive-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: NOVA_HIVE_DATABASE
+        value: /var/data/nova_hive.sqlite3
+      - key: PUBLIC_BASE_URL
+        value: https://nova-hive-rdxi.vercel.app
+      - key: TRUST_PROXY
+        value: "1"
