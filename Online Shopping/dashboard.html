@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Nova Hive</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+<body class="dashboard-body">
+    <div class="dashboard-shell">
+        <aside class="dashboard-sidebar" id="dashboard-sidebar" aria-label="Account sidebar">
+            <div class="dashboard-sidebar-header">
+                <a class="dashboard-logo" href="index.html" aria-label="Nova Hive home">
+                    <span aria-hidden="true"><span class="dashboard-logo-letter">N</span><span class="dashboard-logo-letter">o</span><span class="dashboard-logo-letter">v</span><span class="dashboard-logo-letter">a</span></span>
+                    <strong aria-hidden="true"><span class="dashboard-logo-letter">H</span><span class="dashboard-logo-letter">i</span><span class="dashboard-logo-letter">v</span><span class="dashboard-logo-letter">e</span></strong>
+                </a>
+                <button class="sidebar-toggle" type="button" aria-label="Hide navigation sidebar" aria-controls="dashboard-sidebar" aria-expanded="true" data-sidebar-toggle>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+            </div>
+
+            <div class="dashboard-member" id="profile">
+                <div class="member-avatar" aria-hidden="true">
+                    <span data-user-initial aria-hidden="true">G</span>
+                    <img class="member-avatar-image" data-profile-avatar alt="" hidden>
+                </div>
+                <div>
+                    <strong data-user-name>Guest</strong>
+                    <span>Shopper</span>
+                </div>
+            </div>
+
+            <nav class="dashboard-nav" aria-label="Account navigation">
+                <a class="dashboard-nav-link active" href="#shopping-dashboard" aria-current="page" data-dashboard-nav data-view="shopping-dashboard" data-dashboard-home>
+                    <svg class="sidebar-icon fa-regular fa-grid-round-2-plus" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1"></rect><rect x="13.5" y="3.5" width="7" height="7" rx="1"></rect><rect x="3.5" y="13.5" width="7" height="7" rx="1"></rect><path d="M17 13.5v7m-3.5-3.5h7"></path></svg>Dashboard
+                </a>
+                <a class="dashboard-nav-link" href="#orders" data-dashboard-nav data-view="orders"><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5 12 4l8 4.5v9L12 22l-8-4.5zM4 8.5l8 4.5 8-4.5M12 13v9"></path></svg>My Orders</a>
+                <a class="dashboard-nav-link" href="#addresses" data-dashboard-nav data-view="addresses"><svg class="sidebar-icon fa-solid fa-location-dot" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"></path><circle cx="12" cy="10" r="2.2"></circle></svg>Addresses</a>
+                <a class="dashboard-nav-link" href="#settings" data-dashboard-nav data-view="settings"><svg class="sidebar-icon fa-solid fa-circle-user" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="9" r="3"></circle><path d="M6.5 18a6.5 6.5 0 0 1 11 0"></path></svg>Profile</a>
+                <a class="dashboard-nav-link" href="#shopping-dashboard" data-dashboard-nav data-view="shopping-dashboard" data-favorites-filter><svg class="sidebar-icon fa-utility-duo fa-semibold fa-star" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z"></path></svg>Favourites <span class="nav-count" data-favorite-count>0</span></a>
+                <a class="dashboard-nav-link" href="#wishlist" data-dashboard-nav data-view="wishlist"><svg class="sidebar-icon fa-utility fa-semibold fa-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 8.8c0 5-8.5 10-8.5 10s-8.5-5-8.5-10a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2Z"></path></svg>Wishlist</a>
+                <a class="dashboard-nav-link" href="#shopping-dashboard" data-dashboard-nav data-view="shopping-dashboard" data-notice="Reviews are not connected yet."><svg class="sidebar-icon fa-utility fa-semibold fa-heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 8.8c0 5-8.5 10-8.5 10s-8.5-5-8.5-10a4.5 4.5 0 0 1 8.5-2 4.5 4.5 0 0 1 8.5 2Z"></path></svg>Reviews</a>
+                <a class="dashboard-nav-link" href="#recently-viewed" data-dashboard-nav data-view="recently-viewed"><svg class="sidebar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Recently Viewed</a>
+                <a class="dashboard-nav-link" href="#security" data-dashboard-nav data-view="security"><svg class="sidebar-icon fa-regular fa-shield" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6z"></path><path d="m9 12 2 2 4-4"></path></svg>Security</a>
+                <a class="dashboard-nav-link" href="#settings" data-dashboard-nav data-view="settings"><svg class="sidebar-icon fa-notdog-duo fa-solid fa-gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"></path><path d="m19.4 13.5 1.1.8-1.5 2.6-1.3-.5a7.7 7.7 0 0 1-1.8 1l-.2 1.4h-3l-.2-1.4a7.7 7.7 0 0 1-1.8-1l-1.3.5-1.5-2.6 1.1-.8a7.8 7.8 0 0 1 0-2l-1.1-.8 1.5-2.6 1.3.5a7.7 7.7 0 0 1 1.8-1l.2-1.4h3l.2 1.4a7.7 7.7 0 0 1 1.8 1l1.3-.5 1.5 2.6-1.1.8a7.8 7.8 0 0 1 0 2Z"></path></svg>Settings</a>
+            </nav>
+
+        </aside>
+
+        <main class="dashboard-main">
+            <div class="dashboard-topbar">
+                <div class="shopping-dashboard-tools">
+                    <div class="notification-wrap">
+                        <button class="notification-toggle" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" data-notification-toggle>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"></path><path d="M10 21h4"></path></svg>
+                            <span class="notification-dot" data-notification-indicator aria-hidden="true"></span>
+                        </button>
+                        <dialog class="notification-panel" id="notification-panel" aria-labelledby="notification-title" data-notification-panel>
+                            <h2 id="notification-title">Notifications</h2>
+                            <p>New arrivals are here. Explore 15 fresh picks from Nova Hive.</p>
+                        </dialog>
+                    </div>
+                    <button class="theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false" title="Switch to dark mode" data-theme-toggle>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-moon><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z"></path></svg>
+                        <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-sun hidden><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+                    </button>
+                    <a class="dashboard-login" href="index.html?auth=1" data-dashboard-login>Sign in</a>
+                    <a class="header-logout" href="index.html" aria-label="Log out" title="Log out" data-logout hidden>
+                        <svg class="fa-duotone fa-solid fa-right-from-bracket" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5"></path><path d="M13 8l4 4-4 4m4-4H8"></path></svg>
+                    </a>
+                    <div class="cart-wrap">
+                        <button class="cart-toggle" type="button" aria-expanded="false" aria-controls="cart-panel" data-cart-toggle>
+                            <svg class="cart-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M2.5 4h2.3l2.4 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.5L22 8H6"></path>
+                                <circle cx="10" cy="20" r="1.2"></circle>
+                                <circle cx="18" cy="20" r="1.2"></circle>
+                            </svg>
+                            <span>Cart</span>
+                            <span class="cart-count" data-cart-count aria-live="polite" aria-atomic="true">0</span>
+                        </button>
+                        <dialog class="cart-panel" id="cart-panel" data-cart-panel aria-labelledby="cart-title">
+                            <div class="cart-panel-content">
+                                <div class="cart-panel-heading"><h2 id="cart-title">Your cart</h2><span data-cart-item-count>0 items</span><button class="modal-close" type="button" aria-label="Close cart" data-cart-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div>
+                                <ul class="cart-items" data-cart-items></ul>
+                                <p class="cart-empty" data-cart-empty>Your cart is empty.</p>
+                                <div class="cart-checkout-details">
+                                    <label for="cart-payment-method">Payment method</label>
+                                    <select id="cart-payment-method" data-payment-method>
+                                        <option value="">Choose a payment method</option>
+                                        <option value="bank-transfer">Bank transfer</option>
+                                        <option value="card">Debit or credit card</option>
+                                        <option value="cash-on-delivery">Cash on delivery</option>
+                                    </select>
+                                    <div class="cart-total-row">
+                                        <span>Total</span>
+                                        <strong data-cart-total>₦0</strong>
+                                    </div>
+                                    <button class="button button-dark checkout-button" type="button" data-checkout disabled>Continue to pay</button>
+                                    <p class="cart-payment-note">Payment selection is saved with your cart. Payment processing is not enabled yet.</p>
+                                </div>
+                            </div>
+                        </dialog>
+                    </div>
+                </div>
+            </div>
+            <section class="shopping-dashboard" id="shopping-dashboard" aria-labelledby="shopping-dashboard-title">
+                <header class="shopping-dashboard-heading">
+                    <div>
+                        <p class="eyebrow">Nova Hive</p>
+                        <h1 id="shopping-dashboard-title" data-greeting-title>Welcome to Nova Hive</h1>
+                        <p>Thank you for choosing us. Explore our collection and find something you love.</p>
+                    </div>
+                </header>
+
+                <div class="product-search">
+                    <label class="sr-only" for="product-search-input">Search products</label>
+                    <span aria-hidden="true">⌕</span>
+                    <input id="product-search-input" type="search" placeholder="Search clothes, shoes, bags..." autocomplete="off" data-product-search>
+                </div>
+
+                <div class="product-categories" aria-label="Filter products by category">
+                    <span class="category-indicator" data-category-indicator aria-hidden="true"></span>
+                    <button class="category-filter active" type="button" aria-pressed="true" data-category-filter="all">All products</button>
+                    <button class="category-filter" type="button" aria-pressed="false" data-category-filter="clothes">Clothes</button>
+                    <button class="category-filter" type="button" aria-pressed="false" data-category-filter="shoes">Shoes</button>
+                    <button class="category-filter" type="button" aria-pressed="false" data-category-filter="bags">Bags</button>
+                    <button class="category-filter" type="button" aria-pressed="false" data-category-filter="accessories">Accessories</button>
+                </div>
+
+                <div class="product-grid" aria-live="polite" data-product-grid></div>
+                <p class="no-products" data-no-products hidden>No products match your search.</p>
+                <p class="dashboard-notice" role="status" aria-live="polite" data-shopping-notice></p>
+            </section>
+
+            <section class="dashboard-page" id="orders" data-dashboard-page hidden>
+                <p class="eyebrow">Your account</p>
+                <h1>My Orders</h1>
+                <div class="orders-grid" data-orders-grid></div>
+                <div class="dashboard-empty-state" data-orders-empty><h2>No orders yet</h2><p>Your completed purchases will appear here.</p><button class="button button-dark" type="button" data-open-dashboard="shopping-dashboard">Continue shopping</button></div>
+            </section>
+
+            <section class="dashboard-page" id="addresses" data-dashboard-page hidden>
+                <p class="eyebrow">Your account</p>
+                <h1>Addresses</h1>
+                <div class="dashboard-card">
+                    <h2>Delivery address</h2>
+                    <p data-address-summary>Sign in and add an address in Settings to see it here.</p>
+                    <button class="button button-dark" type="button" data-open-dashboard="settings">Edit in Settings</button>
+                </div>
+            </section>
+
+            <section class="dashboard-page" id="wishlist" data-dashboard-page hidden>
+                <p class="eyebrow">Saved for later</p>
+                <h1>Wishlist</h1>
+                <div class="saved-product-grid" data-wishlist-grid></div>
+                <p class="dashboard-empty-state" data-wishlist-empty hidden>Your wishlist is empty. Save products with the star button to find them here.</p>
+            </section>
+
+            <section class="dashboard-page" id="recently-viewed" data-dashboard-page hidden>
+                <p class="eyebrow">Your account</p>
+                <h1>Recently Viewed</h1>
+                <div class="saved-product-grid" data-recently-viewed-grid></div>
+                <p class="dashboard-empty-state" data-recently-viewed-empty hidden>Products you open will appear here.</p>
+            </section>
+
+            <section class="dashboard-page" id="security" data-dashboard-page hidden>
+                <p class="eyebrow">Your account</p>
+                <h1>Security</h1>
+                <div class="dashboard-card">
+                    <h2>Sign-in protection</h2>
+                    <p>Nova Hive sends a six-digit email verification code when you sign in.</p>
+                    <p>Account email: <strong data-security-email>Sign in to view your account email.</strong></p>
+                    <a class="button button-dark" href="index.html?auth=1">Manage sign-in and password</a>
+                </div>
+            </section>
+
+            <section class="dashboard-page" id="settings" data-dashboard-page hidden>
+                <p class="eyebrow">Your account</p>
+                <h1>Settings</h1>
+                <form class="settings-form" data-profile-form>
+                    <div class="profile-photo-control">
+                        <label class="profile-photo-circle" for="profile-image-input">
+                            <img data-settings-avatar alt="Profile photo preview" hidden>
+                            <span class="member-avatar" data-settings-initial aria-hidden="true">G</span>
+                            <span class="profile-photo-camera" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M8.5 7.5 10 5h4l1.5 2.5H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z"></path><circle cx="12" cy="13" r="3"></circle></svg>
+                            </span>
+                        </label>
+                        <label for="profile-image-input">Profile photo</label>
+                        <input id="profile-image-input" type="file" accept="image/png,image/jpeg,image/webp" data-profile-image hidden>
+                        <button class="button button-light profile-photo-remove" type="button" data-remove-profile-image hidden>Remove profile picture</button>
+                    </div>
+                    <div class="settings-fields">
+                        <label>Username<input name="name" type="text" maxlength="60" required autocomplete="nickname" data-profile-name></label>
+                        <label>Full name<input name="surname" type="text" maxlength="60" autocomplete="name" data-profile-surname></label>
+                        <label>Gmail / account email<input name="email" type="email" required autocomplete="email" data-profile-email><small>Verify a code sent to the new address to change your sign-in email.</small></label>
+                        <div class="email-change-control">
+                            <button class="button button-light" type="button" data-profile-email-send>Send verification code</button>
+                            <div data-profile-email-code-fields hidden>
+                                <label for="profile-email-code">Six-digit code</label>
+                                <input id="profile-email-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" data-profile-email-code>
+                                <button class="button button-dark" type="button" data-profile-email-verify>Verify email</button>
+                            </div>
+                        </div>
+                        <label>Phone number<input name="phone" type="tel" maxlength="32" autocomplete="tel" data-profile-phone></label>
+                        <label class="settings-address">Address<textarea name="address" rows="3" maxlength="300" autocomplete="street-address" data-profile-address></textarea></label>
+                        <label>Gender<select name="gender" data-profile-gender><option value="">Prefer not to share</option><option value="female">Female</option><option value="male">Male</option><option value="non-binary">Non-binary</option><option value="other">Other</option><option value="prefer-not-to-say">Prefer not to say</option></select></label>
+                    </div>
+                    <p class="settings-feedback" role="status" aria-live="polite" data-profile-feedback></p>
+                    <button class="button button-dark" type="submit" data-profile-save>Save profile</button>
+                </form>
+                <section class="locale-settings-card" aria-labelledby="locale-settings-title">
+                    <div class="locale-settings-heading">
+                        <span class="locale-settings-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18m0-18a14 14 0 0 0 0 18"></path></svg>
+                        </span>
+                        <div>
+                            <p class="eyebrow">Personalise your experience</p>
+                            <h2 id="locale-settings-title">Language &amp; Region</h2>
+                            <p>Choose how Nova Hive displays language, location, prices and local time.</p>
+                        </div>
+                    </div>
+                    <form class="locale-settings-form" data-preferences-form>
+                        <div class="settings-fields locale-settings-fields">
+                            <label for="locale-language">Language
+                                <select id="locale-language" name="language" data-preference-language>
+                                    <option value="en">English</option>
+                                    <option value="fr">Français</option>
+                                    <option value="es">Español</option>
+                                    <option value="pt">Português</option>
+                                </select>
+                            </label>
+                            <label for="locale-country">Country or region
+                                <input id="locale-country" name="country" type="search" list="locale-country-options" autocomplete="country-name" placeholder="Search countries..." required data-preference-country>
+                                <datalist id="locale-country-options"></datalist>
+                            </label>
+                            <label for="locale-currency">Currency
+                                <select id="locale-currency" name="currency" data-preference-currency>
+                                    <option value="NGN">NGN — Nigerian Naira (₦)</option>
+                                    <option value="USD">USD — US Dollar ($)</option>
+                                    <option value="GBP">GBP — British Pound (£)</option>
+                                    <option value="EUR">EUR — Euro (€)</option>
+                                </select>
+                            </label>
+                            <label for="locale-time-zone">Time zone
+                                <select id="locale-time-zone" name="time_zone" data-preference-time-zone></select>
+                            </label>
+                        </div>
+                        <p class="locale-settings-note">Foreign-currency prices use exchange rates provided by open.er-api.com. Original NGN product prices never change.</p>
+                        <p class="locale-exchange-updated" data-exchange-rate-updated hidden></p>
+                        <p class="locale-settings-feedback" role="status" aria-live="polite" data-preferences-feedback></p>
+                        <div class="locale-settings-actions">
+                            <button class="button button-light" type="button" data-preferences-cancel>Cancel</button>
+                            <button class="button button-dark" type="submit" data-preferences-save>Save changes</button>
+                        </div>
+                    </form>
+                </section>
+            </section>
+
+        </main>
+    </div>
+
+    <dialog class="payment-method-prompt" data-payment-prompt aria-labelledby="payment-prompt-title">
+        <div class="payment-prompt-heading">
+            <h2 id="payment-prompt-title" data-payment-prompt-title>Choose a payment method</h2>
+            <button class="modal-close" type="button" aria-label="Close payment prompt" data-payment-prompt-close>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+            </button>
+        </div>
+        <p data-payment-prompt-message>Please choose a payment method before continuing to pay.</p>
+        <button class="button button-dark" type="button" data-payment-prompt-action>Choose payment method</button>
+    </dialog>
+
+    <dialog class="login-dialog checkout-dialog" data-address-dialog aria-labelledby="checkout-address-title">
+        <form method="post" data-address-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>DELIVERY DETAILS</span></p>
+            <h2 id="checkout-address-title">Where should we deliver?</h2>
+            <p>Confirm your delivery address before continuing to payment.</p>
+            <label for="checkout-address">Delivery address</label>
+            <textarea id="checkout-address" name="address" rows="4" maxlength="300" autocomplete="street-address" required data-checkout-address></textarea>
+            <p class="auth-error" role="alert" data-address-error hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-address-cancel>Cancel</button>
+                <button class="button button-dark" type="submit" data-address-submit>Continue to payment</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="login-dialog checkout-dialog" data-bank-transfer-dialog aria-labelledby="bank-transfer-title">
+        <p class="auth-dialog-kicker">NOVA HIVE <span>BANK TRANSFER</span></p>
+        <h2 id="bank-transfer-title">Complete your bank transfer</h2>
+        <p>Transfer the exact total shown below using the account details provided.</p>
+        <div class="checkout-payment-summary">
+            <span>Amount</span>
+            <strong data-bank-transfer-total>₦0</strong>
+        </div>
+        <div class="checkout-bank-details">
+            <div><span>Account number</span><strong>9020570287</strong></div>
+            <div class="checkout-account-name">
+                <span>Account name</span>
+                <div>
+                    <strong>OPay</strong>
+                    <small>OLUWASHOLA ADEYERI ELIJAH</small>
+                </div>
+            </div>
+        </div>
+        <label class="checkout-upload" for="bank-transfer-receipt">
+            <span>Upload screenshot or receipt</span>
+            <small data-bank-receipt-name>No file selected</small>
+        </label>
+        <input id="bank-transfer-receipt" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" data-bank-receipt hidden>
+        <p class="auth-error" role="alert" data-bank-transfer-error hidden></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-bank-transfer-cancel>Cancel</button>
+            <button class="button button-dark" type="button" data-bank-transfer-submit>I have paid</button>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog checkout-dialog" data-card-payment-dialog aria-labelledby="card-payment-title">
+        <form method="post" data-card-payment-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>SECURE CARD PAYMENT</span></p>
+            <h2 id="card-payment-title">Debit or credit card</h2>
+            <p>Enter your card details to continue. Card details are validated locally and are not stored.</p>
+            <label for="cardholder-name">Cardholder name</label>
+            <input id="cardholder-name" name="cardholder" type="text" autocomplete="cc-name" maxlength="80" required data-cardholder>
+            <label for="card-number">Card number</label>
+            <input id="card-number" name="card-number" type="text" inputmode="numeric" autocomplete="cc-number" maxlength="19" required data-card-number>
+            <div class="checkout-field-row">
+                <div><label for="card-expiry">Expiry date</label><input id="card-expiry" name="expiry" type="text" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="MM/YY" required data-card-expiry></div>
+                <div><label for="card-cvc">CVC</label><input id="card-cvc" name="cvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" required data-card-cvc></div>
+            </div>
+            <p class="auth-error" role="alert" data-card-payment-error hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-card-payment-cancel>Cancel</button>
+                <button class="button button-dark" type="submit" data-card-payment-submit>Pay securely</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="login-dialog checkout-dialog" data-cash-delivery-dialog aria-labelledby="cash-delivery-title">
+        <p class="auth-dialog-kicker">NOVA HIVE <span>CASH ON DELIVERY</span></p>
+        <h2 id="cash-delivery-title">Confirm cash on delivery</h2>
+        <p>Pay the courier when your order arrives. Please keep the exact total ready.</p>
+        <div class="checkout-payment-summary"><span>Amount due on delivery</span><strong data-cash-delivery-total>₦0</strong></div>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-cash-delivery-cancel>Cancel</button>
+            <button class="button button-dark" type="button" data-cash-delivery-submit>Place order</button>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog checkout-dialog payment-processing-dialog" data-payment-processing-dialog aria-labelledby="payment-processing-title">
+        <div class="payment-progress" aria-hidden="true">
+            <span class="payment-progress-ring"></span>
+            <span class="payment-progress-icon">
+                <svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12"></path></svg>
+            </span>
+        </div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>SECURE PROCESSING</span></p>
+        <h2 id="payment-processing-title">Processing securely...</h2>
+        <p data-payment-processing-message>Please wait while we confirm your payment details.</p>
+        <div class="payment-progress-steps" aria-hidden="true">
+            <span class="is-active" data-payment-progress-step="details">Details</span>
+            <span data-payment-progress-step="verification">Verification</span>
+            <span data-payment-progress-step="confirmation">Confirmation</span>
+        </div>
+        <p class="payment-processing-time">This usually takes less than a minute.</p>
+    </dialog>
+
+    <dialog class="auth-notice-dialog" data-payment-not-received-dialog aria-labelledby="payment-not-received-title">
+        <div class="auth-notice-icon" aria-hidden="true">!</div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>PAYMENT STATUS</span></p>
+        <h2 id="payment-not-received-title">Payment not received</h2>
+        <p class="auth-notice-message">We could not confirm your bank transfer within the verification window. Please try the payment again or upload your receipt.</p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-payment-not-received-close>Close</button>
+            <button class="button button-dark" type="button" data-payment-retry>Pay again</button>
+        </div>
+    </dialog>
+
+    <dialog class="auth-success-dialog" data-payment-success-dialog aria-labelledby="payment-success-title">
+        <div class="payment-success-check" aria-hidden="true">
+            <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"></circle><path d="m15 27 7 7 15-16"></path></svg>
+        </div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>PAYMENT CONFIRMED</span></p>
+        <h2 id="payment-success-title">Payment successful</h2>
+        <p class="auth-success-message">Thank you. Your payment has been confirmed and your order is ready.</p>
+    </dialog>
+
+    <dialog class="auth-success-dialog" data-payment-complete-dialog aria-labelledby="payment-complete-title">
+        <div class="auth-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+        </div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ORDER READY</span></p>
+        <h2 id="payment-complete-title">Your order is confirmed</h2>
+        <p class="auth-success-message">You can review your order details or continue exploring Nova Hive.</p>
+        <div class="payment-complete-actions">
+            <button class="payment-complete-button payment-complete-secondary" type="button" data-continue-shopping>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2l2 10h9l2-7H7M10 19h.01M17 19h.01"></path></svg>
+                <span><strong>Continue shopping</strong><small>Explore more Nova Hive finds</small></span>
+            </button>
+            <button class="payment-complete-button payment-complete-primary" type="button" data-go-to-orders>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14v12H5zM8 8V6a4 4 0 0 1 8 0v2"></path></svg>
+                <span><strong>Go to My Orders</strong><small>Review your confirmed order</small></span>
+            </button>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-first-name-dialog aria-labelledby="first-name-title">
+        <form method="post" data-first-name-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT DETAILS</span></p>
+            <h2 id="first-name-title">Choose your username</h2>
+            <p>Welcome to NovaHive! Please choose a username to complete your profile.</p>
+            <label for="first-name-input">Username</label>
+            <input id="first-name-input" name="username" type="text" autocomplete="username" maxlength="60" required>
+            <p class="auth-error" role="alert" data-first-name-error hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-dark" type="submit" data-first-name-submit>Save &amp; Continue</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="auth-notice-dialog" data-profile-completion-dialog aria-labelledby="profile-completion-title">
+        <div class="auth-notice-icon" aria-hidden="true">✓</div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>PERSONALISE YOUR EXPERIENCE</span></p>
+        <h2 id="profile-completion-title">Complete Your Profile</h2>
+        <p class="auth-notice-message">Adding more information will help personalize your NovaHive experience.</p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-profile-completion-later>Maybe Later</button>
+            <button class="button button-dark" type="button" data-profile-completion-continue>Complete Profile</button>
+        </div>
+    </dialog>
+
+    <dialog class="auth-notice-dialog" data-remove-profile-dialog aria-labelledby="remove-profile-title">
+        <div class="auth-notice-icon" aria-hidden="true">!</div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>PROFILE PHOTO</span></p>
+        <h2 id="remove-profile-title">Remove profile picture?</h2>
+        <p class="auth-notice-message">Are you sure you want to remove your profile picture?</p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-remove-profile-cancel>Cancel</button>
+            <button class="button button-dark" type="button" data-remove-profile-confirm>Remove picture</button>
+        </div>
+    </dialog>
+
+    <dialog class="product-view-dialog" data-product-view-dialog aria-labelledby="product-view-title">
+        <div class="product-view-heading"><h2 id="product-view-title" data-product-view-title>Product image</h2><button class="modal-close" type="button" aria-label="Close product viewer" data-product-view-close><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg></button></div>
+        <div class="product-view-stage" data-product-view-stage><img data-product-view-image alt="" draggable="false"></div>
+        <p class="product-view-hint">Use the controls to zoom and drag to inspect the available photo.</p>
+        <div class="product-view-controls">
+            <button type="button" aria-label="Zoom out" data-zoom-out>−</button>
+            <button type="button" data-zoom-reset>Reset zoom</button>
+            <button type="button" aria-label="Zoom in" data-zoom-in>+</button>
+        </div>
+    </dialog>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Discover NovaHive's story, mission, vision, and commitment to quality shopping in Nigeria.">
+    <title>About NovaHive | Nova Hive</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <a class="logo" href="index.html" aria-label="Nova Hive home">
+            <img src="shop-logo-transparent.png" alt="">
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Shop</a>
+            <a href="index.html#collections">New Arrivals</a>
+            <a href="about.html" aria-current="page">About</a>
+            <a href="index.html#footer">Contact</a>
+        </nav>
+        <div class="header-actions" aria-label="Shopping tools">
+            <button class="header-login" type="button" data-auth-toggle>Sign in</button>
+        </div>
+    </header>
+
+    <main class="about-page">
+        <section class="about-hero" aria-labelledby="about-title">
+            <div class="about-hero-copy">
+                <h1 id="about-title">Redefining Shopping Through Quality, <span class="about-highlight">Trust and Excellence.</span></h1>
+                <h2 class="about-scroll-heading" id="who-we-are-title" data-about-scroll-heading>Who We Are</h2>
+                <p>NovaHive is a Nigerian-based shopping brand built on a passion for quality, style, customer satisfaction and exceptional service. With over six years of experience in the retail industry, we have developed a strong understanding of customer needs and the importance of delivering products that combine value, quality and affordability.</p>
+                <p>Our experience spans clothing, fashion accessories and a diverse range of other everyday products. We are committed to making shopping more accessible, convenient and enjoyable by bringing a variety of products together in one reliable online destination.</p>
+            </div>
+            <img class="about-hero-image" src="about-studio.png" alt="A fashion studio with dress forms, fabric and design materials">
+        </section>
+
+        <div class="about-content">
+            <section class="about-section" aria-labelledby="journey-title">
+                <h2 class="about-scroll-heading" id="journey-title" data-about-scroll-heading>Our Journey</h2>
+                <p>Our journey began with a simple ambition: to provide customers with quality products and a shopping experience worthy of their trust. Over the past six years, we have grown through dedication, consistency and the continued support of our valued customers.</p>
+                <p>What began as a retail experience has inspired the development of NovaHive into a modern online shopping destination, designed to connect customers with products that meet their preferences and everyday needs.</p>
+            </section>
+
+            <div class="about-value-grid">
+                <section class="about-value-card" aria-labelledby="mission-title">
+                    <h2 id="mission-title">Our Mission</h2>
+                    <p>Our mission is to revolutionise the online shopping experience by providing convenient access to diverse, quality products while maintaining a strong commitment to customer satisfaction, affordability, transparency and reliability.</p>
+                </section>
+                <section class="about-value-card" aria-labelledby="vision-title">
+                    <h2 id="vision-title">Our Vision</h2>
+                    <p>To establish NovaHive as a recognised and trusted online shopping destination in Nigeria and beyond, distinguished by innovation, product diversity, professionalism and an unwavering dedication to excellence.</p>
+                </section>
+            </div>
+
+            <section class="about-section about-why" aria-labelledby="why-title">
+                <h2 id="why-title">Why Choose NovaHive?</h2>
+                <ul class="about-reasons">
+                    <li><strong>Six Years of Experience:</strong> Built on years of practical retail and customer service experience.</li>
+                    <li><strong>Product Diversity:</strong> Bringing clothing, fashion items and various other products together in one place.</li>
+                    <li><strong>Customer Satisfaction:</strong> Prioritising the needs, expectations and shopping experience of our customers.</li>
+                    <li><strong>Convenience:</strong> Making product discovery and online shopping simple and accessible.</li>
+                    <li><strong>Commitment to Quality:</strong> Striving to provide products that offer value and meet customer expectations.</li>
+                </ul>
+            </section>
+
+            <section class="about-appreciation" aria-labelledby="appreciation-title">
+                <h2 id="appreciation-title">A Message of Appreciation</h2>
+                <p>At NovaHive, every customer is an important part of our journey. Your trust, loyalty and continued support inspire us to improve, innovate and deliver better shopping experiences.</p>
+                <p>We sincerely appreciate everyone who has been part of our journey over the years and warmly welcome those discovering us for the first time.</p>
+                <p class="about-signoff"><strong>NOVAHIVE — YOUR TRUST, OUR COMMITMENT, EXCELLENCE IN EVERY EXPERIENCE.</strong></p>
+            </section>
+        </div>
+    </main>
+
+    <footer id="footer">
+        <p>Thoughtful finds for your everyday.</p>
+    </footer>
+
+    <dialog class="login-dialog" data-login-dialog aria-labelledby="login-title">
+        <form method="post" data-login-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>MEMBER ACCESS</span></p>
+            <h2 id="login-title">Welcome to Nova Hive</h2>
+            <p data-auth-description>Sign in to continue to your account.</p>
+            <a class="google-signin-button" href="/api/auth/google/start" data-google-auth-option>
+                <span class="google-signin-mark" aria-hidden="true">G</span>
+                Continue with Google
+            </a>
+            <div data-auth-credentials>
+                <div data-register-name hidden>
+                    <label for="login-name">First name</label>
+                    <input id="login-name" name="name" type="text" autocomplete="given-name" maxlength="60">
+                </div>
+                <label for="login-email">Email address</label>
+                <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254">
+                <label for="login-password">Password</label>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128">
+            </div>
+            <div class="login-code-fields" data-login-code-fields hidden>
+                <label for="login-verification-code">Six-digit email verification code</label>
+                <input id="login-verification-code" name="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6">
+                <p class="auth-code-hint" data-login-code-hint></p>
+                <div class="auth-code-actions">
+                    <button class="auth-mode-toggle" type="button" data-registration-code-resend hidden>Resend verification code</button>
+                    <button class="auth-mode-toggle" type="button" data-login-code-back>Use a different email</button>
+                </div>
+            </div>
+            <p class="auth-error" role="alert" data-auth-error hidden></p>
+            <button class="auth-mode-toggle auth-forgot-password" type="button" data-password-reset-open>Forgot password?</button>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-login-cancel>Cancel</button>
+                <button class="button button-dark" type="submit" data-auth-submit>Login</button>
+            </div>
+            <button class="auth-mode-toggle" type="button" data-auth-mode-toggle>Sign up</button>
+        </form>
+    </dialog>
+
+    <dialog class="auth-notice-dialog" data-auth-notice-dialog aria-labelledby="auth-notice-title">
+        <div class="auth-notice-icon" data-auth-notice-icon aria-hidden="true">!</div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT SUPPORT</span></p>
+        <h2 id="auth-notice-title" data-auth-notice-title>Sign-in notice</h2>
+        <p class="auth-notice-message" data-auth-notice-message></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-auth-notice-close>Close</button>
+            <button class="button button-dark" type="button" data-auth-notice-primary hidden></button>
+        </div>
+    </dialog>
+
+    <dialog class="auth-success-dialog" data-auth-success-dialog aria-labelledby="auth-success-title">
+        <div class="auth-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+        </div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT SECURE</span></p>
+        <h2 id="auth-success-title" data-auth-success-title>You're all set</h2>
+        <p class="auth-success-message" data-auth-success-message></p>
+        <div class="auth-success-account">
+            <span>ACCOUNT EMAIL</span>
+            <strong data-auth-success-email></strong>
+        </div>
+        <button class="button button-dark auth-success-continue" type="button" data-auth-success-continue>
+            Continue to your dashboard
+        </button>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-first-name-dialog aria-labelledby="first-name-title">
+        <form method="post" data-first-name-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT DETAILS</span></p>
+            <h2 id="first-name-title">What should we call you?</h2>
+            <p>Add your first name to finish signing in and continue to your dashboard.</p>
+            <label for="first-name-input">First name</label>
+            <input id="first-name-input" name="first-name" type="text" autocomplete="given-name" maxlength="60" required>
+            <p class="auth-error" role="alert" data-first-name-error hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-dark" type="submit" data-first-name-submit>Continue</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-email-verify-dialog aria-labelledby="email-verify-title">
+        <p class="auth-dialog-kicker">NOVA HIVE <span>EMAIL CONFIRMATION</span></p>
+        <h2 id="email-verify-title">Verify your email</h2>
+        <p>Confirm your email address to activate your account and continue securely.</p>
+        <p class="auth-error" role="alert" data-email-verify-error hidden></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-email-verify-cancel>Cancel</button>
+            <button class="button button-dark" type="button" data-email-verify-submit>Verify email</button>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-password-reset-dialog aria-labelledby="password-reset-title">
+        <form method="post" data-password-reset-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT RECOVERY</span></p>
+            <h2 id="password-reset-title" data-password-reset-title>Reset your password</h2>
+            <p data-password-reset-description>Enter your account email and we’ll send you a secure reset link.</p>
+            <div data-reset-email-fields>
+                <label for="reset-email">Email address</label>
+                <input id="reset-email" name="email" type="email" autocomplete="email" required maxlength="254">
+            </div>
+            <div data-reset-password-fields hidden>
+                <label for="reset-new-password">New password</label>
+                <input id="reset-new-password" name="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+                <label for="reset-confirm-password">Confirm new password</label>
+                <input id="reset-confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+                <p class="auth-code-hint">Use 8–128 characters with an uppercase letter, a lowercase letter, a number, and a symbol.</p>
+            </div>
+            <p class="auth-error auth-flow-feedback" role="status" data-password-reset-message hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-password-reset-close>Cancel</button>
+                <button class="button button-dark" type="submit" data-password-reset-submit>Send reset link</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>
