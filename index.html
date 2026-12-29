@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nova Hive | A Considered Collection</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <a class="logo" href="index.html" aria-label="Shop home">
+            <img src="shop-logo-transparent.png" alt="">
+        </a>
+        <nav class="main-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Shop</a>
+            <a href="index.html#collections">New Arrivals</a>
+            <a href="about.html">About</a>
+            <a href="#footer">Contact</a>
+        </nav>
+        <div class="header-actions" aria-label="Shopping tools">
+            <button class="header-login" type="button" data-auth-toggle>Sign in</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero" aria-labelledby="hero-title">
+            <img class="hero-product hero-product-bag" src="backpack-new.jpg" alt="Brown leather handbag">
+            <div class="hero-copy">
+                <p class="eyebrow">A considered collection</p>
+                <h1 id="hero-title" aria-label="Style that, inspires.">
+                    Style that, <span class="hero-word" data-rotating-word aria-hidden="true">inspires.</span>
+                </h1>
+                <p>Discover the latest trends and exclusive finds.</p>
+                <a class="shop-button" href="dashboard.html">Shop Now</a>
+                <div class="hero-word-pagination" aria-hidden="true">
+                    <span class="hero-word-dot"></span>
+                    <span class="hero-word-dot"></span>
+                    <span class="hero-word-dot"></span>
+                    <span class="hero-word-dot"></span>
+                    <span class="hero-word-dot"></span>
+                    <span class="hero-word-indicator" data-word-indicator></span>
+                </div>
+            </div>
+            <img class="hero-product hero-product-shoes" src="shoes-cutout.png" alt="White FILA sneaker">
+        </section>
+
+        <section class="benefits" id="benefits" aria-label="Shopping benefits">
+            <div><span aria-hidden="true">↗</span> Free Shipping</div>
+            <div><span aria-hidden="true">◇</span> Special Offers</div>
+            <div><span aria-hidden="true">✓</span> Secure Checkout</div>
+        </section>
+
+        <section class="collections" id="collections" aria-labelledby="collections-title">
+            <h2 id="collections-title">Featured Collections</h2>
+            <div class="collection-grid">
+                <a class="collection-card" href="#collections">
+                    <img class="collection-image" src="collection-new-arrivals.png" alt="Silver handbag and embellished white sandals">
+                    <span>New Arrivals</span>
+                </a>
+                <a class="collection-card" href="#collections">
+                    <img class="collection-image" src="collection-best-sellers.jpg" alt="Brown handbag and sunglasses in a boutique">
+                    <span>Best Sellers</span>
+                </a>
+                <a class="collection-card" href="#collections">
+                    <img class="collection-image" src="collection-essentials.webp" alt="Red handbag, heels, and accessories">
+                    <span>Summer Essentials</span>
+                </a>
+            </div>
+        </section>
+
+        <section class="more-products" id="more-products" aria-labelledby="more-products-title">
+            <h2 id="more-products-title">More to Explore</h2>
+            <div class="collection-grid">
+                <a class="collection-card" href="#more-products">
+                    <img class="collection-image" src="scroll-products-1.jpg" alt="Packing organizers arranged in an open suitcase">
+                    <span>Travel Organizers</span>
+                </a>
+                <a class="collection-card" href="#more-products">
+                    <img class="collection-image" src="scroll-products-2.avif" alt="Brown handbag and dress shoes">
+                    <span>Occasion Edit</span>
+                </a>
+                <a class="collection-card" href="#more-products">
+                    <img class="collection-image" src="scroll-products-3.webp" alt="Shopping bag with shoes">
+                    <span>Gift Picks</span>
+                </a>
+            </div>
+        </section>
+    </main>
+
+    <footer id="footer">
+        <p>Thoughtful finds for your everyday.</p>
+    </footer>
+
+    <dialog class="login-dialog" data-login-dialog aria-labelledby="login-title">
+        <form method="post" data-login-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>MEMBER ACCESS</span></p>
+            <h2 id="login-title">Welcome to Nova Hive</h2>
+            <p data-auth-description>Sign in to continue to your account.</p>
+            <a class="google-signin-button" href="/api/auth/google/start" data-google-auth-option>
+                <span class="google-signin-mark" aria-hidden="true">G</span>
+                Continue with Google
+            </a>
+            <div data-auth-credentials>
+                <div data-register-name hidden>
+                    <label for="login-name">First name</label>
+                    <input id="login-name" name="name" type="text" autocomplete="given-name" maxlength="60">
+                </div>
+                <label for="login-email">Email address</label>
+                <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254">
+                <label for="login-password">Password</label>
+                <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128">
+            </div>
+            <div class="login-code-fields" data-login-code-fields hidden>
+                <label for="login-verification-code">Six-digit email verification code</label>
+                <input id="login-verification-code" name="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6">
+                <p class="auth-code-hint" data-login-code-hint></p>
+                <div class="auth-code-actions">
+                    <button class="auth-mode-toggle" type="button" data-registration-code-resend hidden>Resend verification code</button>
+                    <button class="auth-mode-toggle" type="button" data-login-code-back>Use a different email</button>
+                </div>
+            </div>
+            <p class="auth-error" role="alert" data-auth-error hidden></p>
+            <button class="auth-mode-toggle auth-forgot-password" type="button" data-password-reset-open>Forgot password?</button>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-login-cancel>Cancel</button>
+                <button class="button button-dark" type="submit" data-auth-submit>Login</button>
+            </div>
+            <button class="auth-mode-toggle" type="button" data-auth-mode-toggle>Sign up</button>
+        </form>
+    </dialog>
+
+    <dialog class="auth-notice-dialog" data-auth-notice-dialog aria-labelledby="auth-notice-title">
+        <div class="auth-notice-icon" data-auth-notice-icon aria-hidden="true">!</div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT SUPPORT</span></p>
+        <h2 id="auth-notice-title" data-auth-notice-title>Sign-in notice</h2>
+        <p class="auth-notice-message" data-auth-notice-message></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-auth-notice-close>Close</button>
+            <button class="button button-dark" type="button" data-auth-notice-primary hidden></button>
+        </div>
+    </dialog>
+
+    <dialog class="auth-success-dialog" data-auth-success-dialog aria-labelledby="auth-success-title">
+        <div class="auth-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+        </div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT SECURE</span></p>
+        <h2 id="auth-success-title" data-auth-success-title>You're all set</h2>
+        <p class="auth-success-message" data-auth-success-message></p>
+        <div class="auth-success-account">
+            <span>ACCOUNT EMAIL</span>
+            <strong data-auth-success-email></strong>
+        </div>
+        <button class="button button-dark auth-success-continue" type="button" data-auth-success-continue>
+            Continue to your dashboard
+        </button>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-first-name-dialog aria-labelledby="first-name-title">
+        <form method="post" data-first-name-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT DETAILS</span></p>
+            <h2 id="first-name-title">Choose your username</h2>
+            <p>Welcome to NovaHive! Please choose a username to complete your profile.</p>
+            <label for="first-name-input">Username</label>
+            <input id="first-name-input" name="username" type="text" autocomplete="username" maxlength="60" required>
+            <p class="auth-error" role="alert" data-first-name-error hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-dark" type="submit" data-first-name-submit>Save &amp; Continue</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-email-verify-dialog aria-labelledby="email-verify-title">
+        <p class="auth-dialog-kicker">NOVA HIVE <span>EMAIL CONFIRMATION</span></p>
+        <h2 id="email-verify-title">Verify your email</h2>
+        <p>Confirm your email address to activate your account and continue securely.</p>
+        <p class="auth-error" role="alert" data-email-verify-error hidden></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-email-verify-cancel>Cancel</button>
+            <button class="button button-dark" type="button" data-email-verify-submit>Verify email</button>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-password-reset-dialog aria-labelledby="password-reset-title">
+        <form method="post" data-password-reset-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT RECOVERY</span></p>
+            <h2 id="password-reset-title" data-password-reset-title>Reset your password</h2>
+            <p data-password-reset-description>Enter your account email and we’ll send you a secure reset link.</p>
+            <div data-reset-email-fields>
+                <label for="reset-email">Email address</label>
+                <input id="reset-email" name="email" type="email" autocomplete="email" required maxlength="254">
+            </div>
+            <div data-reset-password-fields hidden>
+                <label for="reset-new-password">New password</label>
+                <input id="reset-new-password" name="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+                <label for="reset-confirm-password">Confirm new password</label>
+                <input id="reset-confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+                <p class="auth-code-hint">Use 8–128 characters with an uppercase letter, a lowercase letter, a number, and a symbol.</p>
+            </div>
+            <p class="auth-error auth-flow-feedback" role="status" data-password-reset-message hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-password-reset-close>Cancel</button>
+                <button class="button button-dark" type="submit" data-password-reset-submit>Send reset link</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>
