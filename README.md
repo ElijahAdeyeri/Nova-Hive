@@ -14,7 +14,9 @@ The server creates `data/nova_hive.sqlite3` automatically. Set `NOVA_HIVE_DATABA
 
 ## Production deployment
 
-The Vercel project serves the static storefront; it does not run this project's `server.py` as a persistent HTTP server. The frontend calls same-origin `/api/...` URLs. `vercel.mjs` proxies those requests to the API origin configured in Vercel's `NOVA_HIVE_API_ORIGIN` environment variable, so production browser requests stay on the Vercel origin and do not need CORS or cross-site cookies. For local development, the Python server continues to serve the frontend and API together.
+The Vercel project serves the static storefront and a small Node.js API proxy; it does not run this project's `server.py` as a persistent HTTP server. The frontend calls same-origin `/api/...` URLs. The `/api/:path*` rewrite sends those requests to `api/index.js`, which forwards them to the origin configured in Vercel's `NOVA_HIVE_API_ORIGIN` environment variable, preserving the session cookie and proxy headers. If the origin is missing or invalid, the proxy returns an explicit 503 response instead of claiming the backend is online. For local development, the Python server continues to serve the frontend and API together.
+
+The homepage, About page, and dashboard remain usable if the backend is unavailable. A compact connection indicator checks the site and `/api/health`, retries safe GET checks, and offers a manual retry. Login and sign-up forms remain available; authentication succeeds only after the backend verifies the request. Temporary authentication outages are shown inline rather than redirecting users away from the form.
 
 1. Push the project changes to the Git repository connected to Vercel. The Vercel deployment excludes `.env`, the local database, and Python source files.
 2. In Render, create a Blueprint from that same repository and apply `render.yaml`. This starts `server.py` on Render's supplied port and binds to `0.0.0.0`. The blueprint uses a paid Starter web service and a persistent disk mounted at `/var/data`; SQLite is configured at `/var/data/nova_hive.sqlite3`. Do not remove the disk or scale this SQLite service to multiple instances. Copy the actual public URL assigned by Render.
@@ -27,7 +29,7 @@ The Vercel project serves the static storefront; it does not run this project's 
    The production backend uses the Vercel URL as `PUBLIC_BASE_URL`, so password-reset links and Google callbacks return to the storefront.
 6. Check `https://nova-hive-rdxi.vercel.app/api/health`; it should return `{"status":"ok"}`. This check also verifies that the backend can query its database.
 
-The existing local SQLite database is not uploaded or copied automatically. Before enabling production account access, make a private backup and securely migrate that database to `/var/data/nova_hive.sqlite3` on the Render disk; never commit or upload the database through the Vercel static deployment. The live Vercel deployment must be redeployed with `.vercelignore` and the `/data/...` block in `vercel.mjs` to stop serving the old static data path.
+The existing local SQLite database is not uploaded or copied automatically. Before enabling production account access, make a private backup and securely migrate that database to `/var/data/nova_hive.sqlite3` on the Render disk; never commit or upload the database through the Vercel static deployment. The live Vercel deployment must be redeployed with `.vercelignore` and the `/data/...` block in `vercel.json` to stop serving the old static data path.
 
 ### Configure email locally
 

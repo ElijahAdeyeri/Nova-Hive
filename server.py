@@ -55,9 +55,7 @@ load_environment_file(ROOT / ".env")
 
 DATABASE_PATH = Path(os.environ.get("NOVA_HIVE_DATABASE", ROOT / "data" / "nova_hive.sqlite3"))
 APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
-HOST = os.environ.get(
-    "HOST", "0.0.0.0" if APP_ENV == "production" else "127.0.0.1"
-)
+HOST = "0.0.0.0" if APP_ENV == "production" else os.environ.get("HOST", "127.0.0.1")
 PORT = int(os.environ.get("PORT", "8000"))
 SESSION_LIFETIME = 7 * 24 * 60 * 60
 VERIFICATION_LIFETIME = 24 * 60 * 60
@@ -1747,7 +1745,7 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
 if __name__ == "__main__":
     initialize_database()
     server = ThreadingHTTPServer((HOST, PORT), StorefrontHandler)
-    print(f"Nova Hive is running at http://{HOST}:{PORT}")
+    print(f"Nova Hive is listening on {HOST}:{PORT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

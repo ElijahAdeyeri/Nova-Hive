@@ -191,6 +191,9 @@ if (aboutScrollHeadings.length && "IntersectionObserver" in window) {
 }
 
 const authToggle = document.querySelector("[data-auth-toggle]");
+const connectionIndicator = document.querySelector("[data-connection-indicator]");
+const connectionLabel = document.querySelector("[data-connection-label]");
+const connectionRetry = document.querySelector("[data-connection-retry]");
 const loginDialog = document.querySelector("[data-login-dialog]");
 const loginForm = document.querySelector("[data-login-form]");
 const loginNameInput = document.querySelector("#login-name");
@@ -257,38 +260,104 @@ let authNoticeAction = null;
 const dismissedProfileCompletionThisSession = new Set();
 const authRequestHelp = "We couldn't complete that request. Please try again in a moment.";
 const signInUnavailableHelp = "Sign-in is temporarily unavailable. Please try again shortly.";
+const backendUnavailableHelp = "NovaHive is temporarily unavailable. Please try again shortly.";
 
 function requestFailureMessage(path) {
-    return path === "/api/login" ? signInUnavailableHelp : authRequestHelp;
+    return path === "/api/login" ? signInUnavailableHelp : backendUnavailableHelp;
+}
+
+function updateConnectionStatus(state) {
+    if (!connectionIndicator || !connectionLabel) {
+        return;
+    }
+
+    const messages = {
+        checking: "Checking connection",
+        connected: "Connected",
+        offline: "No internet connection",
+        unavailable: "Server unavailable — browsing works"
+    };
+    connectionIndicator.dataset.state = state;
+    connectionLabel.textContent = messages[state] || messages.checking;
+    if (connectionRetry) {
+        connectionRetry.hidden = state === "checking" || state === "connected";
+        connectionRetry.disabled = state === "checking";
+    }
+}
+
+function markConnectionFailure() {
+    updateConnectionStatus(navigator.onLine === false ? "offline" : "unavailable");
 }
 
 async function apiFetch(path, options, timeoutMs = 30000) {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-    try {
-        return await fetch(path, Object.assign({}, options, { signal: controller.signal }));
-    } catch (error) {
-        if (error.name === "AbortError") {
-            throw new Error(requestFailureMessage(path));
+    const retryable = (options.method || "GET").toUpperCase() === "GET";
+    const maxAttempts = retryable ? 3 : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+        try {
+            return await fetch(path, Object.assign({}, options, { signal: controller.signal }));
+        } catch (error) {
+            if (error.name === "AbortError") {
+                throw new Error(requestFailureMessage(path));
+            }
+            if (!(retryable && error instanceof TypeError && attempt + 1 < maxAttempts)) {
+                throw error;
+            }
+        } finally {
+            window.clearTimeout(timeoutId);
         }
-        throw error;
-    } finally {
-        window.clearTimeout(timeoutId);
+        await new Promise((resolve) => {
+            window.setTimeout(resolve, 250 * (2 ** attempt));
+        });
     }
+    throw new Error(requestFailureMessage(path));
 }
 
 async function checkServerHealth() {
-    const response = await apiFetch("/api/health", {
-        credentials: "same-origin",
-        cache: "no-store"
-    }, 15000);
-    if (!response.ok || !(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
-        throw new Error(authRequestHelp);
+    try {
+        if (navigator.onLine === false) {
+            throw new Error(authRequestHelp);
+        }
+        const response = await apiFetch("/api/health", {
+            credentials: "same-origin",
+            cache: "no-store"
+        }, 15000);
+        if (!response.ok || !(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
+            throw new Error(authRequestHelp);
+        }
+        const result = await response.json();
+        if (result.status !== "ok") {
+            throw new Error(authRequestHelp);
+        }
+        updateConnectionStatus("connected");
+    } catch (error) {
+        markConnectionFailure();
+        throw error;
     }
-    const result = await response.json();
-    if (result.status !== "ok") {
-        throw new Error(authRequestHelp);
-    }
+}
+
+if (connectionRetry) {
+    connectionRetry.addEventListener("click", async () => {
+        updateConnectionStatus("checking");
+        try {
+            await checkServerHealth();
+        } catch (error) {
+            console.warn("NovaHive connection check failed.", error);
+        }
+    });
+}
+
+if (googleAuthOption) {
+    googleAuthOption.addEventListener("click", async (event) => {
+        event.preventDefault();
+        try {
+            await checkServerHealth();
+            window.location.assign(googleAuthOption.href);
+        } catch (error) {
+            showAuthFailure(new Error(backendUnavailableHelp), loginDialog);
+        }
+    });
 }
 
 async function authRequest(path, payload) {
@@ -301,18 +370,33 @@ async function authRequest(path, payload) {
             body: payload ? JSON.stringify(payload) : undefined
         });
     } catch (error) {
-        if (error instanceof TypeError) {
+        if (
+            error instanceof TypeError
+            || error.message === signInUnavailableHelp
+            || error.message === backendUnavailableHelp
+        ) {
+            markConnectionFailure();
             throw new Error(requestFailureMessage(path));
         }
         throw error;
     }
     if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
+        markConnectionFailure();
         throw new Error(requestFailureMessage(path));
     }
     const result = await response.json();
     if (!response.ok) {
         if (path === "/api/login" && response.status >= 500) {
+            markConnectionFailure();
             throw new Error(signInUnavailableHelp);
+        }
+        if (
+            response.status >= 500
+            && (result.error === "The backend API is not configured."
+                || result.error === "The backend API is temporarily unavailable.")
+        ) {
+            markConnectionFailure();
+            throw new Error(requestFailureMessage(path));
         }
         const error = new Error(result.error || "Authentication request failed.");
         error.status = response.status;
@@ -332,12 +416,14 @@ async function profileRequest(payload) {
         });
     } catch (error) {
         if (error instanceof TypeError) {
-            throw new Error(authRequestHelp);
+            markConnectionFailure();
+            throw new Error(backendUnavailableHelp);
         }
         throw error;
     }
     if (!(response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
-        throw new Error(authRequestHelp);
+        markConnectionFailure();
+        throw new Error(backendUnavailableHelp);
     }
     const result = await response.json();
     if (!response.ok) {
@@ -656,6 +742,7 @@ function showAuthFailure(error, returnDialog) {
     const connectionFailed = (
         error.message === authRequestHelp
         || error.message === signInUnavailableHelp
+        || error.message === backendUnavailableHelp
     );
     if (error.status === 404) {
         title = returnDialog === passwordResetDialog ? "Email address not found" : "Account not found";
@@ -1325,6 +1412,33 @@ checkServerHealth()
             loginEmailInput.focus();
         }
     });
+
+window.addEventListener("online", () => {
+    checkServerHealth().catch((error) => {
+        console.warn("NovaHive connection check failed.", error);
+    });
+    authRequest("/api/me")
+        .then((result) => {
+            displayUser(result.user);
+            loadPreferences(result.user);
+            loadProfile();
+        })
+        .catch(() => {
+            displayUser(null);
+        });
+});
+
+window.addEventListener("offline", () => {
+    updateConnectionStatus("offline");
+});
+
+window.setInterval(() => {
+    if (!document.hidden) {
+        checkServerHealth().catch((error) => {
+            console.warn("NovaHive connection check failed.", error);
+        });
+    }
+}, 30000);
 
 const themeToggle = document.querySelector("[data-theme-toggle]");
 

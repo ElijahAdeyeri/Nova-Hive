@@ -3,6 +3,8 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -119,6 +121,29 @@ class AuthenticationTests(unittest.TestCase):
         status, result, _ = self.request("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(result, {"status": "ok"})
+
+    def test_production_server_binds_all_interfaces_even_with_local_host_override(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            environment = {
+                "APP_ENV": "production",
+                "HOST": "127.0.0.1",
+                "PORT": "9123",
+                "NOVA_HIVE_DATABASE": str(Path(temp_dir) / "nova_hive.sqlite3"),
+            }
+            for name in ("PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP"):
+                if name in os.environ:
+                    environment[name] = os.environ[name]
+
+            result = subprocess.run(
+                [sys.executable, "-c", "import server; print(server.HOST, server.PORT)"],
+                cwd=server.ROOT,
+                env=environment,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+        self.assertEqual(result.stdout.strip(), "0.0.0.0 9123")
 
     def test_production_origin_is_accepted_through_trusted_proxy(self):
         production_origin = "https://nova-hive-rdxi.vercel.app"
