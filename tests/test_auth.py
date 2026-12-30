@@ -1,4 +1,6 @@
 import http.cookiejar
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -83,6 +85,24 @@ class AuthenticationTests(unittest.TestCase):
             result = content.decode("utf-8", errors="replace")
         return response.status, result, response.headers
 
+    def request_raw(self, path, body, extra_headers=None):
+        headers = {"Content-Type": "application/json"}
+        if extra_headers:
+            headers.update(extra_headers)
+        request = urllib.request.Request(
+            self.base_url + path,
+            data=body,
+            headers=headers,
+            method="POST",
+        )
+        try:
+            response = self.client.open(request, timeout=5)
+        except urllib.error.HTTPError as error:
+            response = error
+        content = response.read()
+        result = json.loads(content) if content else {}
+        return response.status, result, response.headers
+
     def request_without_redirect(self, path, extra_headers=None):
         headers = extra_headers or {}
         request = urllib.request.Request(self.base_url + path, headers=headers)
@@ -116,6 +136,38 @@ class AuthenticationTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertIn("HttpOnly", headers["Set-Cookie"])
             return result["user"]
+
+    def create_pending_order(self, email, payment_method="card"):
+        self.create_verified_account(
+            {
+                "name": "Nova " + email.split("@", 1)[0],
+                "email": email,
+                "password": "A secure password1!",
+            }
+        )
+        initialize_calls = []
+
+        def initialize(path, payload=None):
+            initialize_calls.append((path, payload))
+            return {
+                "authorization_url": "https://checkout.paystack.com/test-access-code",
+                "reference": payload["reference"],
+            }
+
+        with patch("server.PAYSTACK_SECRET_KEY", "sk_test_nova_hive"), patch(
+            "server.paystack_api_request", side_effect=initialize
+        ):
+            status, result, _ = self.request(
+                "/api/payments/initialize",
+                {
+                    "payment_method": payment_method,
+                    "address": "12 Market Road",
+                    "items": [{"id": "travel-organizers", "quantity": 2, "price": 1}],
+                },
+                origin=self.base_url,
+            )
+        self.assertEqual(status, 201)
+        return result, initialize_calls
 
     def test_health_endpoint_reports_database_readiness(self):
         status, result, _ = self.request("/api/health")
@@ -356,16 +408,150 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('data-cart-panel', content)
         self.assertIn('data-address-dialog', content)
-        self.assertIn('data-bank-transfer-dialog', content)
-        self.assertIn('data-card-payment-dialog', content)
-        self.assertIn('data-cash-delivery-dialog', content)
-        self.assertIn('data-payment-success-dialog', content)
-        self.assertIn('data-payment-complete-dialog', content)
+        self.assertIn('data-payment-status-dialog', content)
+        self.assertIn('data-payment-status-orders', content)
+        self.assertIn('data-payment-method', content)
+        self.assertNotIn('data-card-number', content)
+        self.assertNotIn('data-card-cvc', content)
+        self.assertNotIn('data-bank-receipt', content)
+        self.assertIn('Paystack', content)
         self.assertIn('data-orders-grid', content)
         self.assertIn('data-first-name-dialog', content)
         self.assertIn('data-profile-completion-dialog', content)
         self.assertIn("Welcome to NovaHive!", content)
         self.assertIn("Complete Your Profile", content)
+
+    def test_paystack_initialization_uses_server_prices_and_persists_pending_order(self):
+        status, result, _ = self.request(
+            "/api/payments/initialize",
+            {
+                "payment_method": "card",
+                "address": "12 Market Road",
+                "items": [{"id": "travel-organizers", "quantity": 1}],
+            },
+            origin=self.base_url,
+        )
+        self.assertEqual(status, 401)
+
+        result, calls = self.create_pending_order("payments@example.com")
+        endpoint, payload = calls[0]
+        self.assertEqual(endpoint, "/transaction/initialize")
+        self.assertEqual(payload["amount"], 2500000)
+        self.assertEqual(payload["currency"], "NGN")
+        self.assertEqual(payload["channels"], ["card"])
+        self.assertEqual(payload["email"], "payments@example.com")
+        self.assertEqual(result["status"], "pending")
+        self.assertEqual(result["amountMinor"], 2500000)
+
+        status, orders, _ = self.request("/api/orders")
+        self.assertEqual(status, 200)
+        self.assertEqual(len(orders["orders"]), 1)
+        order = orders["orders"][0]
+        self.assertEqual(order["reference"], result["reference"])
+        self.assertEqual(order["status"], "pending")
+        self.assertEqual(order["items"][0]["price"], 12500)
+
+    def test_payment_verification_checks_amount_and_maps_failed_and_abandoned(self):
+        result, _ = self.create_pending_order("verify@example.com")
+        reference = result["reference"]
+        with patch("server.PAYSTACK_SECRET_KEY", "sk_test_nova_hive"), patch(
+            "server.paystack_api_request",
+            return_value={
+                "reference": reference,
+                "amount": 2500001,
+                "currency": "NGN",
+                "status": "success",
+            },
+        ):
+            status, response, _ = self.request(
+                "/api/payments/verify",
+                {"reference": reference},
+                origin=self.base_url,
+            )
+        self.assertEqual(status, 409)
+        self.assertIn("amount", response["error"])
+        status, orders, _ = self.request("/api/orders")
+        self.assertEqual(status, 200)
+        self.assertEqual(orders["orders"][0]["status"], "pending")
+
+        with patch("server.PAYSTACK_SECRET_KEY", "sk_test_nova_hive"), patch(
+            "server.paystack_api_request",
+            return_value={
+                "reference": reference,
+                "amount": 2500000,
+                "currency": "NGN",
+                "status": "failed",
+            },
+        ):
+            status, response, _ = self.request(
+                "/api/payments/verify",
+                {"reference": reference},
+                origin=self.base_url,
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(response["order"]["status"], "failed")
+
+        cancelled, _ = self.create_pending_order("cancelled@example.com")
+        with patch("server.PAYSTACK_SECRET_KEY", "sk_test_nova_hive"), patch(
+            "server.paystack_api_request",
+            return_value={
+                "reference": cancelled["reference"],
+                "amount": 2500000,
+                "currency": "NGN",
+                "status": "abandoned",
+            },
+        ):
+            status, response, _ = self.request(
+                "/api/payments/verify",
+                {"reference": cancelled["reference"]},
+                origin=self.base_url,
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(response["order"]["status"], "cancelled")
+
+    def test_paystack_bank_transfer_webhook_requires_signature_and_verifies_transaction(self):
+        result, calls = self.create_pending_order(
+            "bank-transfer@example.com", payment_method="bank-transfer"
+        )
+        self.assertEqual(calls[0][1]["channels"], ["bank_transfer"])
+        reference = result["reference"]
+        secret = "sk_test_nova_hive"
+        body = json.dumps(
+            {"event": "charge.success", "data": {"reference": reference}}
+        ).encode("utf-8")
+        signature = hmac.new(secret.encode("utf-8"), body, hashlib.sha512).hexdigest()
+
+        with patch("server.PAYSTACK_SECRET_KEY", secret), patch(
+            "server.paystack_api_request"
+        ) as verify_transaction:
+            status, _, _ = self.request_raw(
+                "/api/payments/paystack/webhook",
+                body,
+                {"x-paystack-signature": "invalid"},
+            )
+            self.assertEqual(status, 401)
+            verify_transaction.assert_not_called()
+
+            verify_transaction.return_value = {
+                "reference": reference,
+                "amount": 2500000,
+                "currency": "NGN",
+                "status": "success",
+            }
+            status, response, _ = self.request_raw(
+                "/api/payments/paystack/webhook",
+                body,
+                {"x-paystack-signature": signature},
+            )
+        self.assertEqual(status, 200)
+        self.assertEqual(response["status"], "paid")
+        verify_transaction.assert_called_once_with(
+            "/transaction/verify/" + reference
+        )
+
+        status, orders, _ = self.request("/api/orders")
+        self.assertEqual(status, 200)
+        self.assertEqual(orders["orders"][0]["status"], "paid")
 
     def test_profile_requires_authentication_and_saves_validated_fields(self):
         status, result, _ = self.request("/api/profile")

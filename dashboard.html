@@ -95,16 +95,15 @@
                                     <label for="cart-payment-method">Payment method</label>
                                     <select id="cart-payment-method" data-payment-method>
                                         <option value="">Choose a payment method</option>
-                                        <option value="bank-transfer">Bank transfer</option>
-                                        <option value="card">Debit or credit card</option>
-                                        <option value="cash-on-delivery">Cash on delivery</option>
+                                        <option value="bank-transfer">Bank transfer (Paystack)</option>
+                                        <option value="card">Debit or credit card (Paystack)</option>
                                     </select>
                                     <div class="cart-total-row">
                                         <span>Total</span>
                                         <strong data-cart-total>₦0</strong>
                                     </div>
                                     <button class="button button-dark checkout-button" type="button" data-checkout disabled>Continue to pay</button>
-                                    <p class="cart-payment-note">Payment selection is saved with your cart. Payment processing is not enabled yet.</p>
+                                    <p class="cart-payment-note">You will complete payment on Paystack. Orders remain pending until payment is verified; checkout charges are in NGN.</p>
                                 </div>
                             </div>
                         </dialog>
@@ -143,6 +142,7 @@
             <section class="dashboard-page" id="orders" data-dashboard-page hidden>
                 <p class="eyebrow">Your account</p>
                 <h1>My Orders</h1>
+                <p class="auth-error" role="status" data-orders-feedback hidden></p>
                 <div class="orders-grid" data-orders-grid></div>
                 <div class="dashboard-empty-state" data-orders-empty><h2>No orders yet</h2><p>Your completed purchases will appear here.</p><button class="button button-dark" type="button" data-open-dashboard="shopping-dashboard">Continue shopping</button></div>
             </section>
@@ -294,68 +294,6 @@
         </form>
     </dialog>
 
-    <dialog class="login-dialog checkout-dialog" data-bank-transfer-dialog aria-labelledby="bank-transfer-title">
-        <p class="auth-dialog-kicker">NOVA HIVE <span>BANK TRANSFER</span></p>
-        <h2 id="bank-transfer-title">Complete your bank transfer</h2>
-        <p>Transfer the exact total shown below using the account details provided.</p>
-        <div class="checkout-payment-summary">
-            <span>Amount</span>
-            <strong data-bank-transfer-total>₦0</strong>
-        </div>
-        <div class="checkout-bank-details">
-            <div><span>Account number</span><strong>9020570287</strong></div>
-            <div class="checkout-account-name">
-                <span>Account name</span>
-                <div>
-                    <strong>OPay</strong>
-                    <small>OLUWASHOLA ADEYERI ELIJAH</small>
-                </div>
-            </div>
-        </div>
-        <label class="checkout-upload" for="bank-transfer-receipt">
-            <span>Upload screenshot or receipt</span>
-            <small data-bank-receipt-name>No file selected</small>
-        </label>
-        <input id="bank-transfer-receipt" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" data-bank-receipt hidden>
-        <p class="auth-error" role="alert" data-bank-transfer-error hidden></p>
-        <div class="login-dialog-actions">
-            <button class="button button-light" type="button" data-bank-transfer-cancel>Cancel</button>
-            <button class="button button-dark" type="button" data-bank-transfer-submit>I have paid</button>
-        </div>
-    </dialog>
-
-    <dialog class="login-dialog checkout-dialog" data-card-payment-dialog aria-labelledby="card-payment-title">
-        <form method="post" data-card-payment-form>
-            <p class="auth-dialog-kicker">NOVA HIVE <span>SECURE CARD PAYMENT</span></p>
-            <h2 id="card-payment-title">Debit or credit card</h2>
-            <p>Enter your card details to continue. Card details are validated locally and are not stored.</p>
-            <label for="cardholder-name">Cardholder name</label>
-            <input id="cardholder-name" name="cardholder" type="text" autocomplete="cc-name" maxlength="80" required data-cardholder>
-            <label for="card-number">Card number</label>
-            <input id="card-number" name="card-number" type="text" inputmode="numeric" autocomplete="cc-number" maxlength="19" required data-card-number>
-            <div class="checkout-field-row">
-                <div><label for="card-expiry">Expiry date</label><input id="card-expiry" name="expiry" type="text" inputmode="numeric" autocomplete="cc-exp" maxlength="5" placeholder="MM/YY" required data-card-expiry></div>
-                <div><label for="card-cvc">CVC</label><input id="card-cvc" name="cvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" required data-card-cvc></div>
-            </div>
-            <p class="auth-error" role="alert" data-card-payment-error hidden></p>
-            <div class="login-dialog-actions">
-                <button class="button button-light" type="button" data-card-payment-cancel>Cancel</button>
-                <button class="button button-dark" type="submit" data-card-payment-submit>Pay securely</button>
-            </div>
-        </form>
-    </dialog>
-
-    <dialog class="login-dialog checkout-dialog" data-cash-delivery-dialog aria-labelledby="cash-delivery-title">
-        <p class="auth-dialog-kicker">NOVA HIVE <span>CASH ON DELIVERY</span></p>
-        <h2 id="cash-delivery-title">Confirm cash on delivery</h2>
-        <p>Pay the courier when your order arrives. Please keep the exact total ready.</p>
-        <div class="checkout-payment-summary"><span>Amount due on delivery</span><strong data-cash-delivery-total>₦0</strong></div>
-        <div class="login-dialog-actions">
-            <button class="button button-light" type="button" data-cash-delivery-cancel>Cancel</button>
-            <button class="button button-dark" type="button" data-cash-delivery-submit>Place order</button>
-        </div>
-    </dialog>
-
     <dialog class="login-dialog checkout-dialog payment-processing-dialog" data-payment-processing-dialog aria-labelledby="payment-processing-title">
         <div class="payment-progress" aria-hidden="true">
             <span class="payment-progress-ring"></span>
@@ -374,42 +312,14 @@
         <p class="payment-processing-time">This usually takes less than a minute.</p>
     </dialog>
 
-    <dialog class="auth-notice-dialog" data-payment-not-received-dialog aria-labelledby="payment-not-received-title">
+    <dialog class="auth-notice-dialog" data-payment-status-dialog aria-labelledby="payment-status-title">
         <div class="auth-notice-icon" aria-hidden="true">!</div>
         <p class="auth-dialog-kicker">NOVA HIVE <span>PAYMENT STATUS</span></p>
-        <h2 id="payment-not-received-title">Payment not received</h2>
-        <p class="auth-notice-message">We could not confirm your bank transfer within the verification window. Please try the payment again or upload your receipt.</p>
+        <h2 id="payment-status-title" data-payment-status-title>Payment status</h2>
+        <p class="auth-notice-message" data-payment-status-message></p>
         <div class="login-dialog-actions">
-            <button class="button button-light" type="button" data-payment-not-received-close>Close</button>
-            <button class="button button-dark" type="button" data-payment-retry>Pay again</button>
-        </div>
-    </dialog>
-
-    <dialog class="auth-success-dialog" data-payment-success-dialog aria-labelledby="payment-success-title">
-        <div class="payment-success-check" aria-hidden="true">
-            <svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"></circle><path d="m15 27 7 7 15-16"></path></svg>
-        </div>
-        <p class="auth-dialog-kicker">NOVA HIVE <span>PAYMENT CONFIRMED</span></p>
-        <h2 id="payment-success-title">Payment successful</h2>
-        <p class="auth-success-message">Thank you. Your payment has been confirmed and your order is ready.</p>
-    </dialog>
-
-    <dialog class="auth-success-dialog" data-payment-complete-dialog aria-labelledby="payment-complete-title">
-        <div class="auth-success-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></svg>
-        </div>
-        <p class="auth-dialog-kicker">NOVA HIVE <span>ORDER READY</span></p>
-        <h2 id="payment-complete-title">Your order is confirmed</h2>
-        <p class="auth-success-message">You can review your order details or continue exploring Nova Hive.</p>
-        <div class="payment-complete-actions">
-            <button class="payment-complete-button payment-complete-secondary" type="button" data-continue-shopping>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h2l2 10h9l2-7H7M10 19h.01M17 19h.01"></path></svg>
-                <span><strong>Continue shopping</strong><small>Explore more Nova Hive finds</small></span>
-            </button>
-            <button class="payment-complete-button payment-complete-primary" type="button" data-go-to-orders>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14v12H5zM8 8V6a4 4 0 0 1 8 0v2"></path></svg>
-                <span><strong>Go to My Orders</strong><small>Review your confirmed order</small></span>
-            </button>
+            <button class="button button-light" type="button" data-payment-status-close>Close</button>
+            <button class="button button-dark" type="button" data-payment-status-orders>View My Orders</button>
         </div>
     </dialog>
 

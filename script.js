@@ -1,3 +1,9 @@
+if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("/service-worker.js").catch((error) => {
+        console.error("Nova Hive offline support could not be enabled:", error);
+    });
+}
+
 const products = [
     {
         id: "travel-organizers",
@@ -1483,11 +1489,7 @@ function setDashboardSidebarCollapsed(isCollapsed) {
     if (dashboardSidebarBackdrop) {
         dashboardSidebarBackdrop.hidden = isCollapsed || !dashboardMobileNavigation.matches;
     }
-    animateDashboardLogo(
-        dashboardMobileNavigation.matches
-            ? (isCollapsed ? dashboardTopbarLogo : dashboardSidebarLogo)
-            : (isCollapsed ? null : dashboardSidebarLogo)
-    );
+    animateDashboardLogo(isCollapsed ? dashboardTopbarLogo : dashboardSidebarLogo);
     if (
         isCollapsed
         && dashboardMobileNavigation.matches
@@ -1507,7 +1509,7 @@ if (
 ) {
     function placeSidebarToggle() {
         if (dashboardMobileNavigation.matches || dashboardShell.classList.contains("is-sidebar-collapsed")) {
-            dashboardTopbarBrand.insertBefore(sidebarToggle, dashboardTopbarBrand.firstElementChild);
+            dashboardTopbarBrand.insertBefore(sidebarToggle, dashboardTopbarLogo);
         } else {
             dashboardSidebarHeader.appendChild(sidebarToggle);
         }
@@ -1557,6 +1559,9 @@ document.querySelectorAll("[data-dashboard-nav]").forEach((navLink) => {
         navLink.classList.add("active");
         navLink.setAttribute("aria-current", "page");
         showDashboardPage(navLink.dataset.view || "shopping-dashboard");
+        if (navLink.dataset.view === "orders") {
+            document.dispatchEvent(new Event("nova-hive-orders-open"));
+        }
         window.history.replaceState(null, "", window.location.pathname + "#" + (navLink.dataset.view || "shopping-dashboard"));
         if (dashboardMobileNavigation.matches) {
             setDashboardSidebarCollapsed(true);
@@ -2236,37 +2241,17 @@ if (productGrid) {
     const checkoutAddressInput = document.querySelector("[data-checkout-address]");
     const addressError = document.querySelector("[data-address-error]");
     const addressCancel = document.querySelector("[data-address-cancel]");
-    const bankTransferDialog = document.querySelector("[data-bank-transfer-dialog]");
-    const bankTransferTotal = document.querySelector("[data-bank-transfer-total]");
-    const bankReceiptInput = document.querySelector("[data-bank-receipt]");
-    const bankReceiptName = document.querySelector("[data-bank-receipt-name]");
-    const bankTransferError = document.querySelector("[data-bank-transfer-error]");
-    const bankTransferCancel = document.querySelector("[data-bank-transfer-cancel]");
-    const bankTransferSubmit = document.querySelector("[data-bank-transfer-submit]");
-    const cardPaymentDialog = document.querySelector("[data-card-payment-dialog]");
-    const cardPaymentForm = document.querySelector("[data-card-payment-form]");
-    const cardholderInput = document.querySelector("[data-cardholder]");
-    const cardNumberInput = document.querySelector("[data-card-number]");
-    const cardExpiryInput = document.querySelector("[data-card-expiry]");
-    const cardCvcInput = document.querySelector("[data-card-cvc]");
-    const cardPaymentError = document.querySelector("[data-card-payment-error]");
-    const cardPaymentCancel = document.querySelector("[data-card-payment-cancel]");
-    const cashDeliveryDialog = document.querySelector("[data-cash-delivery-dialog]");
-    const cashDeliveryTotal = document.querySelector("[data-cash-delivery-total]");
-    const cashDeliveryCancel = document.querySelector("[data-cash-delivery-cancel]");
-    const cashDeliverySubmit = document.querySelector("[data-cash-delivery-submit]");
     const paymentProcessingDialog = document.querySelector("[data-payment-processing-dialog]");
     const paymentProcessingMessage = document.querySelector("[data-payment-processing-message]");
     const paymentProgressSteps = document.querySelectorAll("[data-payment-progress-step]");
-    const paymentNotReceivedDialog = document.querySelector("[data-payment-not-received-dialog]");
-    const paymentNotReceivedClose = document.querySelector("[data-payment-not-received-close]");
-    const paymentRetry = document.querySelector("[data-payment-retry]");
-    const paymentSuccessDialog = document.querySelector("[data-payment-success-dialog]");
-    const paymentCompleteDialog = document.querySelector("[data-payment-complete-dialog]");
-    const continueShoppingButton = document.querySelector("[data-continue-shopping]");
-    const goToOrdersButton = document.querySelector("[data-go-to-orders]");
+    const paymentStatusDialog = document.querySelector("[data-payment-status-dialog]");
+    const paymentStatusTitle = document.querySelector("[data-payment-status-title]");
+    const paymentStatusMessage = document.querySelector("[data-payment-status-message]");
+    const paymentStatusClose = document.querySelector("[data-payment-status-close]");
+    const paymentStatusOrders = document.querySelector("[data-payment-status-orders]");
     const ordersGrid = document.querySelector("[data-orders-grid]");
     const ordersEmpty = document.querySelector("[data-orders-empty]");
+    const ordersFeedback = document.querySelector("[data-orders-feedback]");
     const savedFavorites = JSON.parse(localStorage.getItem("novaHiveFavorites") || "[]");
     const savedCartItems = JSON.parse(localStorage.getItem("novaHiveCart") || "[]");
     const savedRecentlyViewed = JSON.parse(localStorage.getItem("novaHiveRecentlyViewed") || "[]");
@@ -2281,14 +2266,10 @@ if (productGrid) {
     const zoomOutButton = document.querySelector("[data-zoom-out]");
     const zoomInButton = document.querySelector("[data-zoom-in]");
     const zoomResetButton = document.querySelector("[data-zoom-reset]");
-    const paymentMethods = ["bank-transfer", "card", "cash-on-delivery"];
+    const paymentMethods = ["bank-transfer", "card"];
     const maxCartQuantity = 99;
     let activeCategory = "all";
     let favoritesOnly = false;
-    let checkoutAddress = "";
-    let bankReceiptSelected = false;
-    let bankVerificationTimeout = null;
-    let paymentProgressTimeout = null;
 
     if (!Array.isArray(savedFavorites) || savedFavorites.some((id) => !products.some((product) => product.id === id))) {
         throw new Error("Saved Nova Hive favourites contain an unknown product.");
@@ -2336,94 +2317,69 @@ if (productGrid) {
         ));
     }
 
-    function loadOrders() {
-        const savedOrders = JSON.parse(localStorage.getItem("novaHiveOrders") || "[]");
-        if (!Array.isArray(savedOrders)) {
-            throw new Error("Saved Nova Hive orders contain invalid data.");
+    async function paymentApiRequest(path, payload) {
+        const options = {
+            method: payload ? "POST" : "GET",
+            credentials: "same-origin",
+            headers: { Accept: "application/json" }
+        };
+        if (payload) {
+            options.headers["Content-Type"] = "application/json";
+            options.body = JSON.stringify(payload);
         }
-        return savedOrders;
+        const response = await apiFetch(path, options);
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.error || "Could not complete the payment request.");
+        }
+        return result;
     }
 
-    function renderOrders() {
+    async function renderOrders() {
         if (!ordersGrid || !ordersEmpty) {
             return;
         }
-        const orders = loadOrders();
-        ordersGrid.replaceChildren();
-        ordersEmpty.hidden = orders.length > 0;
-        orders.forEach((order) => {
-            const card = document.createElement("article");
-            card.className = "order-card";
-            const heading = document.createElement("div");
-            heading.className = "order-card-heading";
-            const title = document.createElement("h2");
-            title.textContent = "Order " + order.id;
-            const status = document.createElement("span");
-            status.className = "order-status";
-            status.textContent = order.status;
-            heading.append(title, status);
-            const details = document.createElement("p");
-            details.textContent = order.items.map((item) => item.quantity + " × " + item.name).join(", ");
-            const footer = document.createElement("div");
-            footer.className = "order-card-footer";
-            const date = document.createElement("span");
-            date.textContent = new Date(order.createdAt).toLocaleDateString();
-            const total = document.createElement("strong");
-            total.textContent = formatPrice(order.total);
-            footer.append(date, total);
-            card.append(heading, details, footer);
-            ordersGrid.append(card);
-        });
-    }
-
-    function createOrder(paymentMethodValue, address, status) {
-        const orderItems = Array.from(cartItems, ([id, quantity]) => {
-            const product = products.find((item) => item.id === id);
-            return {
-                id,
-                name: product.name,
-                quantity,
-                price: product.price
-            };
-        });
-        const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-        const order = {
-            id: "NH-" + Date.now().toString().slice(-8),
-            createdAt: new Date().toISOString(),
-            status,
-            paymentMethod: paymentMethodValue,
-            address,
-            total,
-            items: orderItems
-        };
-        const orders = loadOrders();
-        orders.unshift(order);
-        localStorage.setItem("novaHiveOrders", JSON.stringify(orders));
-        renderOrders();
-        return order;
-    }
-
-    function showPaymentSuccess(paymentMethodValue, address, status) {
-        if (paymentProgressTimeout) {
-            window.clearTimeout(paymentProgressTimeout);
-        }
-        if (paymentProcessingDialog && paymentProcessingDialog.open) {
-            paymentProcessingDialog.close();
-        }
-        createOrder(paymentMethodValue, address, status);
-        cartItems.clear();
-        saveCart();
-        renderCart();
-        if (paymentSuccessDialog) {
-            paymentSuccessDialog.showModal();
-            window.setTimeout(() => {
-                if (paymentSuccessDialog.open) {
-                    paymentSuccessDialog.close();
-                }
-                if (paymentCompleteDialog && !paymentCompleteDialog.open) {
-                    paymentCompleteDialog.showModal();
-                }
-            }, 1700);
+        ordersFeedback.hidden = true;
+        try {
+            const result = await paymentApiRequest("/api/orders");
+            const orders = result.orders;
+            ordersGrid.replaceChildren();
+            ordersEmpty.hidden = orders.length > 0;
+            orders.forEach((order) => {
+                const card = document.createElement("article");
+                card.className = "order-card";
+                const heading = document.createElement("div");
+                heading.className = "order-card-heading";
+                const title = document.createElement("h2");
+                title.textContent = "Order " + order.reference;
+                const status = document.createElement("span");
+                status.className = "order-status";
+                status.textContent = {
+                    pending: "Awaiting payment",
+                    paid: "Paid",
+                    failed: "Payment failed",
+                    cancelled: "Cancelled"
+                }[order.status] || "Unknown";
+                heading.append(title, status);
+                const details = document.createElement("p");
+                details.textContent = order.items
+                    .map((item) => item.quantity + " × " + item.name)
+                    .join(", ");
+                const footer = document.createElement("div");
+                footer.className = "order-card-footer";
+                const date = document.createElement("span");
+                date.textContent = new Date(order.createdAt * 1000).toLocaleDateString();
+                const total = document.createElement("strong");
+                total.textContent = formatPrice(order.amountMinor / 100);
+                footer.append(date, total);
+                card.append(heading, details, footer);
+                ordersGrid.append(card);
+            });
+        } catch (error) {
+            ordersGrid.replaceChildren();
+            ordersEmpty.hidden = true;
+            ordersFeedback.textContent = error.message;
+            ordersFeedback.hidden = false;
         }
     }
 
@@ -2436,39 +2392,61 @@ if (productGrid) {
         if (paymentProgressSteps[0]) {
             paymentProgressSteps[0].classList.add("is-active");
         }
-        if (paymentProgressTimeout) {
-            window.clearTimeout(paymentProgressTimeout);
-        }
-        paymentProgressTimeout = window.setTimeout(() => {
-            paymentProgressSteps.forEach((step, index) => {
-                step.classList.toggle("is-complete", index < 1);
-                step.classList.toggle("is-active", index === 1);
-            });
-        }, 500);
         if (!paymentProcessingDialog.open) {
             paymentProcessingDialog.showModal();
         }
     }
 
-    function openPaymentDetails(method) {
-        if (method === "bank-transfer") {
-            bankTransferTotal.textContent = cartTotal.textContent;
-            bankReceiptInput.value = "";
-            bankReceiptName.textContent = "No file selected";
-            bankReceiptSelected = false;
-            bankTransferError.hidden = true;
-            bankTransferDialog.showModal();
+    async function startPaystackCheckout(method, address) {
+        showPaymentProcessing("Creating your pending order and opening secure Paystack checkout...");
+        const result = await paymentApiRequest("/api/payments/initialize", {
+            payment_method: method,
+            address,
+            items: Array.from(cartItems, ([id, quantity]) => ({ id, quantity }))
+        });
+        const checkoutUrl = new URL(result.authorization_url);
+        if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") {
+            throw new Error("Paystack returned an invalid checkout address.");
+        }
+        window.location.assign(checkoutUrl.href);
+    }
+
+    function showPaymentStatus(order) {
+        if (paymentProcessingDialog.open) {
+            paymentProcessingDialog.close();
+        }
+        const descriptions = {
+            paid: ["Payment confirmed", "Paystack verified your payment. Your order is now paid."],
+            pending: ["Payment pending", "Your order is saved. Paystack has not confirmed payment yet; check My Orders again shortly."],
+            failed: ["Payment failed", "Paystack did not complete this payment. Your order is not marked paid."],
+            cancelled: ["Payment cancelled", "The checkout was cancelled. Your order is not marked paid."]
+        };
+        const description = descriptions[order.status] || [
+            "Payment status unavailable",
+            "We could not confirm the payment status. Your order will not be marked paid."
+        ];
+        paymentStatusTitle.textContent = description[0];
+        paymentStatusMessage.textContent = description[1];
+        if (!paymentStatusDialog.open) {
+            paymentStatusDialog.showModal();
+        }
+    }
+
+    async function verifyPaymentReturn() {
+        const query = new URLSearchParams(window.location.search);
+        const reference = query.get("reference") || query.get("trxref");
+        if (!reference) {
             return;
         }
-        if (method === "card") {
-            cardPaymentError.hidden = true;
-            cardPaymentDialog.showModal();
-            cardholderInput.focus();
-            return;
-        }
-        if (method === "cash-on-delivery") {
-            cashDeliveryTotal.textContent = cartTotal.textContent;
-            cashDeliveryDialog.showModal();
+        window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+        try {
+            const result = await paymentApiRequest("/api/payments/verify", { reference });
+            showPaymentStatus(result.order);
+            await renderOrders();
+        } catch (error) {
+            showPaymentStatus({ status: "unavailable" });
+            paymentStatusMessage.textContent =
+                error.message + " Your order remains unconfirmed until the backend verifies it.";
         }
     }
 
@@ -2483,43 +2461,6 @@ if (productGrid) {
             profile_image: profile.profile_image || ""
         });
         displayProfile(savedProfile, true);
-        checkoutAddress = address;
-    }
-
-    function cardNumberIsValid(value) {
-        const digits = value.replace(/\D/g, "");
-        if (digits.length < 12 || digits.length > 19) {
-            return false;
-        }
-        let sum = 0;
-        let doubleDigit = false;
-        for (let index = digits.length - 1; index >= 0; index -= 1) {
-            let digit = Number(digits[index]);
-            if (doubleDigit) {
-                digit *= 2;
-                if (digit > 9) {
-                    digit -= 9;
-                }
-            }
-            sum += digit;
-            doubleDigit = !doubleDigit;
-        }
-        return sum % 10 === 0;
-    }
-
-    function cardExpiryIsValid(value) {
-        const match = /^(\d{2})\/(\d{2})$/.exec(value);
-        if (!match) {
-            return false;
-        }
-        const month = Number(match[1]);
-        const year = 2000 + Number(match[2]);
-        if (month < 1 || month > 12) {
-            return false;
-        }
-        const now = new Date();
-        const expiryEnd = new Date(year, month, 0, 23, 59, 59);
-        return expiryEnd >= now;
     }
 
     if (
@@ -3199,143 +3140,29 @@ if (productGrid) {
             try {
                 await saveCheckoutAddress(address);
                 addressDialog.close();
-                showPaymentProcessing("Saving your delivery details...");
-                window.setTimeout(() => {
-                    if (paymentProcessingDialog.open) {
-                        paymentProcessingDialog.close();
-                    }
-                    openPaymentDetails(paymentMethod.value);
-                }, 900);
+                await startPaystackCheckout(paymentMethod.value, address);
             } catch (error) {
+                if (paymentProcessingDialog.open) {
+                    paymentProcessingDialog.close();
+                }
                 addressError.textContent = error.message;
                 addressError.hidden = false;
+                if (!addressDialog.open) {
+                    addressDialog.showModal();
+                }
             } finally {
                 submitButton.disabled = false;
             }
         });
     }
 
-    if (bankReceiptInput) {
-        bankReceiptInput.addEventListener("change", () => {
-            const file = bankReceiptInput.files[0];
-            bankReceiptSelected = Boolean(file);
-            bankReceiptName.textContent = file ? file.name : "No file selected";
-            bankTransferError.hidden = true;
-        });
+    if (paymentStatusClose) {
+        paymentStatusClose.addEventListener("click", () => paymentStatusDialog.close());
     }
 
-    if (bankTransferCancel) {
-        bankTransferCancel.addEventListener("click", () => bankTransferDialog.close());
-    }
-
-    if (bankTransferSubmit) {
-        bankTransferSubmit.addEventListener("click", () => {
-            bankTransferDialog.close();
-            showPaymentProcessing(
-                bankReceiptSelected
-                    ? "Verifying your uploaded receipt..."
-                    : "Waiting for your bank transfer to be confirmed..."
-            );
-            if (bankVerificationTimeout) {
-                window.clearTimeout(bankVerificationTimeout);
-            }
-            if (bankReceiptSelected) {
-                window.setTimeout(() => {
-                    showPaymentSuccess("bank-transfer", checkoutAddress, "Paid");
-                }, 1400);
-            } else {
-                bankVerificationTimeout = window.setTimeout(() => {
-                    if (paymentProcessingDialog.open) {
-                        paymentProcessingDialog.close();
-                    }
-                    if (!paymentNotReceivedDialog.open) {
-                        paymentNotReceivedDialog.showModal();
-                    }
-                }, 12 * 1000);
-            }
-        });
-    }
-
-    if (cardPaymentForm) {
-        cardNumberInput.addEventListener("input", () => {
-            const digits = cardNumberInput.value.replace(/\D/g, "").slice(0, 19);
-            cardNumberInput.value = digits.replace(/(\d{4})(?=\d)/g, "$1 ");
-        });
-        cardExpiryInput.addEventListener("input", () => {
-            const digits = cardExpiryInput.value.replace(/\D/g, "").slice(0, 4);
-            cardExpiryInput.value = digits.length > 2
-                ? digits.slice(0, 2) + "/" + digits.slice(2)
-                : digits;
-        });
-        cardCvcInput.addEventListener("input", () => {
-            cardCvcInput.value = cardCvcInput.value.replace(/\D/g, "").slice(0, 4);
-        });
-        cardPaymentForm.addEventListener("submit", (event) => {
-            event.preventDefault();
-            cardPaymentError.hidden = true;
-            const cardNumber = cardNumberInput.value;
-            const cvc = cardCvcInput.value;
-            if (
-                cardholderInput.value.trim().length < 2 ||
-                !cardNumberIsValid(cardNumber) ||
-                !cardExpiryIsValid(cardExpiryInput.value) ||
-                !/^\d{3,4}$/.test(cvc)
-            ) {
-                cardPaymentError.textContent =
-                    "Check the cardholder name, card number, expiry date, and CVC, then try again.";
-                cardPaymentError.hidden = false;
-                return;
-            }
-            cardPaymentDialog.close();
-            showPaymentProcessing("Confirming your card payment...");
-            window.setTimeout(() => {
-                showPaymentSuccess("card", checkoutAddress, "Paid");
-            }, 1400);
-        });
-    }
-
-    if (cardPaymentCancel) {
-        cardPaymentCancel.addEventListener("click", () => cardPaymentDialog.close());
-    }
-
-    if (cashDeliveryCancel) {
-        cashDeliveryCancel.addEventListener("click", () => cashDeliveryDialog.close());
-    }
-
-    if (cashDeliverySubmit) {
-        cashDeliverySubmit.addEventListener("click", () => {
-            cashDeliveryDialog.close();
-            showPaymentProcessing("Preparing your cash-on-delivery order...");
-            window.setTimeout(() => {
-                showPaymentSuccess("cash-on-delivery", checkoutAddress, "Pay on delivery");
-            }, 1400);
-        });
-    }
-
-    if (paymentNotReceivedClose) {
-        paymentNotReceivedClose.addEventListener("click", () => paymentNotReceivedDialog.close());
-    }
-
-    if (paymentRetry) {
-        paymentRetry.addEventListener("click", () => {
-            paymentNotReceivedDialog.close();
-            openPaymentDetails("bank-transfer");
-        });
-    }
-
-    if (continueShoppingButton) {
-        continueShoppingButton.addEventListener("click", () => {
-            paymentCompleteDialog.close();
-            const shoppingLink = document.querySelector('[data-dashboard-nav][data-view="shopping-dashboard"]');
-            if (shoppingLink) {
-                shoppingLink.click();
-            }
-        });
-    }
-
-    if (goToOrdersButton) {
-        goToOrdersButton.addEventListener("click", () => {
-            paymentCompleteDialog.close();
+    if (paymentStatusOrders) {
+        paymentStatusOrders.addEventListener("click", () => {
+            paymentStatusDialog.close();
             const ordersLink = document.querySelector('[data-dashboard-nav][data-view="orders"]');
             if (ordersLink) {
                 ordersLink.click();
@@ -3395,7 +3222,11 @@ if (productGrid) {
     renderProducts();
     renderCart();
     renderRecentlyViewed();
-    renderOrders();
+    void renderOrders();
+    void verifyPaymentReturn();
+    document.addEventListener("nova-hive-orders-open", () => {
+        void renderOrders();
+    });
 }
 
 const dashboardNotice = document.querySelector(".dashboard-notice");

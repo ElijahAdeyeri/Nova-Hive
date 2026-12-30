@@ -27,6 +27,22 @@ function getBackendOrigin() {
     return null;
 }
 
+async function readRawBody(request) {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of request) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        size += buffer.length;
+        if (size > 1024 * 1024) {
+            const error = new Error("Request body is too large.");
+            error.statusCode = 413;
+            throw error;
+        }
+        chunks.push(buffer);
+    }
+    return Buffer.concat(chunks);
+}
+
 module.exports = async function handler(request, response) {
     const backendOrigin = getBackendOrigin();
     if (!backendOrigin) {
@@ -47,7 +63,15 @@ module.exports = async function handler(request, response) {
     upstreamUrl.search = incomingUrl.searchParams.toString();
 
     const forwardedHeaders = new Headers();
-    for (const name of ["accept", "content-type", "cookie", "origin", "user-agent", "x-forwarded-for"]) {
+    for (const name of [
+        "accept",
+        "content-type",
+        "cookie",
+        "origin",
+        "user-agent",
+        "x-forwarded-for",
+        "x-paystack-signature"
+    ]) {
         const value = request.headers[name];
         if (typeof value === "string") {
             forwardedHeaders.set(name, value);
@@ -56,14 +80,10 @@ module.exports = async function handler(request, response) {
     forwardedHeaders.set("x-forwarded-host", request.headers["x-forwarded-host"] || request.headers.host || "");
     forwardedHeaders.set("x-forwarded-proto", request.headers["x-forwarded-proto"] || "https");
 
-    let body;
-    if (request.method !== "GET" && request.method !== "HEAD" && request.body !== undefined) {
-        body = typeof request.body === "string" || Buffer.isBuffer(request.body)
-            ? request.body
-            : JSON.stringify(request.body);
-    }
-
     try {
+        const body = request.method !== "GET" && request.method !== "HEAD"
+            ? await readRawBody(request)
+            : undefined;
         const upstream = await fetch(upstreamUrl, {
             method: request.method,
             headers: forwardedHeaders,
@@ -85,7 +105,13 @@ module.exports = async function handler(request, response) {
         }
         response.end(Buffer.from(await upstream.arrayBuffer()));
     } catch (error) {
+        if (error.statusCode === 413) {
+            sendJson(response, 413, error.message);
+            return;
+        }
         console.error("NovaHive API proxy request failed:", error);
         sendJson(response, 502, "The backend API is temporarily unavailable.");
     }
 };
+
+module.exports.config = { api: { bodyParser: false } };

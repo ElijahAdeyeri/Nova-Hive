@@ -1,3 +1,4 @@
+import atexit
 import base64
 import hashlib
 import hmac
@@ -10,6 +11,7 @@ import secrets
 import sqlite3
 import smtplib
 import ssl
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -80,8 +82,26 @@ PUBLIC_BASE_URL = os.environ.get(
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "").strip()
 SUPPORTED_LANGUAGES = frozenset(("en", "fr", "es", "pt"))
 SUPPORTED_CURRENCIES = frozenset(("NGN", "USD", "GBP", "EUR"))
+PAYMENT_CATALOG = {
+    "travel-organizers": ("Shoe Travel Pouch Set", 12500),
+    "milano-tote": ("Olive Weekend Duffle", 36000),
+    "weekend-outfit": ("Blue Polka-Dot Dress", 42000),
+    "gift-edit": ("Shoe Storage Bag Pair", 9500),
+    "weekender-duffle": ("Grey Weekender Duffle", 40000),
+    "occasion-bag": ("Everyday Black Backpack", 28000),
+    "charcoal-backpack": ("Charcoal Commuter Backpack", 30000),
+    "summer-trousers": ("Taupe Wide-Leg Trousers", 25000),
+    "cream-trousers": ("Cream Tailored Trousers", 28000),
+    "brown-trousers": ("Brown Straight-Leg Trousers", 23000),
+    "mens-briefs": ("Men's Briefs 3-Pack", 14500),
+    "burgundy-boxers": ("Burgundy Boxer Briefs", 15500),
+    "minimal-sneakers": ("White Platform Sneakers", 38000),
+    "crystal-sandals": ("Blue-Pattern Statement Sneakers", 58000),
+    "contrast-sneakers": ("Black-and-White Court Sneakers", 52000),
+}
 COUNTRY_CODES = frozenset(
     """
     AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ
@@ -96,6 +116,8 @@ COUNTRY_CODES = frozenset(
 TIME_ZONE_PATTERN = re.compile(r"^[A-Za-z_+-]+(?:/[A-Za-z0-9_+.-]+)*$")
 _exchange_rates_cache = None
 _exchange_rates_fetched_at = 0
+_postgres_pools = {}
+_postgres_pools_lock = threading.Lock()
 
 
 def smtp_configuration_error():
@@ -191,12 +213,220 @@ def send_email(recipient, subject, body):
             smtp.send_message(message)
 
 
+class DatabaseError(Exception):
+    pass
+
+
+class DatabaseIntegrityError(DatabaseError):
+    pass
+
+
+class DatabaseRow:
+    def __init__(self, column_names, values):
+        self._column_names = tuple(column_names)
+        self._values = tuple(values)
+        self._column_indexes = {
+            name: index for index, name in enumerate(self._column_names)
+        }
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            key = self._column_indexes[key]
+        return self._values[key]
+
+    def __iter__(self):
+        return iter(self._values)
+
+    def __len__(self):
+        return len(self._values)
+
+    def keys(self):
+        return self._column_names
+
+
+class DatabaseCursor:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        description = cursor.description or ()
+        self._column_names = tuple(
+            column.name if hasattr(column, "name") else column[0]
+            for column in description
+        )
+
+    def _row(self, values):
+        return None if values is None else DatabaseRow(self._column_names, values)
+
+    def fetchone(self):
+        return self._row(self._cursor.fetchone())
+
+    def fetchall(self):
+        return [self._row(values) for values in self._cursor.fetchall()]
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        row = self.fetchone()
+        if row is None:
+            raise StopIteration
+        return row
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+
+class DatabaseConnection:
+    def __init__(
+        self, connection, backend, error_type, integrity_error_type, release=None
+    ):
+        self._connection = connection
+        self.backend = backend
+        self._error_type = error_type
+        self._integrity_error_type = integrity_error_type
+        self._release = release
+
+    def _database_error(self, error):
+        if isinstance(error, self._integrity_error_type):
+            raise DatabaseIntegrityError(str(error)) from error
+        if isinstance(error, self._error_type):
+            raise DatabaseError(str(error)) from error
+        raise error
+
+    def execute(self, statement, parameters=()):
+        try:
+            if self.backend == "postgres":
+                if statement.strip().upper() == "BEGIN IMMEDIATE":
+                    # Preserve SQLite's serialized check-then-write transaction behavior.
+                    cursor = self._connection.execute(
+                        "LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE"
+                    )
+                else:
+                    cursor = self._connection.execute(
+                        statement.replace("?", "%s"), parameters
+                    )
+            else:
+                cursor = self._connection.execute(statement, parameters)
+        except self._error_type as error:
+            self._database_error(error)
+        return DatabaseCursor(cursor)
+
+    def executescript(self, script):
+        for statement in script.split(";"):
+            if statement.strip():
+                self.execute(statement)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exception_type, exception, traceback):
+        try:
+            if exception_type is None and exception is None and traceback is None:
+                self._connection.commit()
+            else:
+                self._connection.rollback()
+        except self._error_type as error:
+            self._database_error(error)
+        return False
+
+    def close(self):
+        if self._release is not None:
+            self._release(self._connection)
+            return
+        try:
+            self._connection.close()
+        except self._error_type as error:
+            self._database_error(error)
+
+
+def get_postgres_pool(database_url):
+    try:
+        from psycopg_pool import ConnectionPool, PoolTimeout
+    except ImportError as error:
+        raise DatabaseError(
+            "PostgreSQL support requires the psycopg pool package."
+        ) from error
+
+    with _postgres_pools_lock:
+        pool = _postgres_pools.get(database_url)
+        if pool is None:
+            try:
+                pool = ConnectionPool(
+                    conninfo=database_url,
+                    min_size=1,
+                    max_size=10,
+                    timeout=30,
+                    kwargs={"connect_timeout": 10},
+                    check=ConnectionPool.check_connection,
+                    open=True,
+                )
+                pool.wait(timeout=30)
+            except PoolTimeout as error:
+                raise DatabaseError(
+                    "Timed out connecting to the PostgreSQL database."
+                ) from error
+            _postgres_pools[database_url] = pool
+        return pool
+
+
+def close_postgres_pools():
+    with _postgres_pools_lock:
+        pools = tuple(_postgres_pools.values())
+        _postgres_pools.clear()
+    for pool in pools:
+        pool.close()
+
+
+atexit.register(close_postgres_pools)
+
+
 def connect_database():
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+    if database_url:
+        if not database_url.startswith(("postgresql://", "postgres://")):
+            raise DatabaseError("DATABASE_URL must be a PostgreSQL connection URL.")
+        try:
+            import psycopg
+            from psycopg_pool import PoolTimeout
+        except ImportError as error:
+            raise DatabaseError(
+                "PostgreSQL support requires the psycopg and psycopg_pool packages."
+            ) from error
+        try:
+            pool = get_postgres_pool(database_url)
+            connection = pool.getconn(timeout=30)
+        except PoolTimeout as error:
+            raise DatabaseError(
+                "Timed out waiting for a PostgreSQL database connection."
+            ) from error
+        except psycopg.Error as error:
+            raise DatabaseError(str(error)) from error
+        return DatabaseConnection(
+            connection,
+            "postgres",
+            psycopg.Error,
+            psycopg.IntegrityError,
+            release=pool.putconn,
+        )
+
+    if APP_ENV == "production":
+        raise DatabaseError(
+            "DATABASE_URL must be configured in production; SQLite is local-only."
+        )
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DATABASE_PATH, timeout=10)
+    try:
+        connection = sqlite3.connect(DATABASE_PATH, timeout=10)
+    except sqlite3.Error as error:
+        raise DatabaseError(str(error)) from error
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    try:
+        connection.execute("PRAGMA foreign_keys = ON")
+    except sqlite3.Error as error:
+        connection.close()
+        raise DatabaseError(str(error)) from error
+    return DatabaseConnection(
+        connection, "sqlite", sqlite3.Error, sqlite3.IntegrityError
+    )
 
 
 @contextmanager
@@ -207,6 +437,18 @@ def database_connection():
             yield connection
     finally:
         connection.close()
+
+
+def postgres_schema(schema):
+    return (
+        schema.replace(
+            "id INTEGER PRIMARY KEY,",
+            "id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,",
+            1,
+        )
+        .replace("user_id INTEGER", "user_id BIGINT")
+        .replace("BLOB", "BYTEA")
+    )
 
 
 def current_exchange_rates():
@@ -253,8 +495,13 @@ def current_exchange_rates():
 
 def initialize_database():
     with database_connection() as connection:
-        connection.executescript(
-            """
+        if connection.backend == "sqlite":
+            connection.execute("BEGIN")
+        schema = """
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY,
+                applied_at INTEGER NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -317,29 +564,179 @@ def initialize_database():
             );
             CREATE INDEX IF NOT EXISTS google_oauth_states_expires_at
                 ON google_oauth_states(expires_at);
+            CREATE TABLE IF NOT EXISTS orders (
+                id TEXT PRIMARY KEY,
+                reference TEXT NOT NULL UNIQUE,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                status TEXT NOT NULL CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
+                payment_method TEXT NOT NULL CHECK (payment_method IN ('card', 'bank-transfer')),
+                amount_minor INTEGER NOT NULL CHECK (amount_minor > 0),
+                currency TEXT NOT NULL,
+                address TEXT NOT NULL,
+                items_json TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS orders_user_created_at
+                ON orders(user_id, created_at DESC);
             """
-        )
-        user_columns = {
-            row["name"] for row in connection.execute("PRAGMA table_info(users)")
-        }
-        if "email_verified" not in user_columns:
+        if connection.backend == "postgres":
+            schema = postgres_schema(schema)
+        connection.executescript(schema)
+
+        migration = connection.execute(
+            "SELECT version FROM schema_migrations WHERE version = ?", (1,)
+        ).fetchone()
+        if migration is None:
+            if connection.backend == "sqlite":
+                user_columns = {
+                    row["name"] for row in connection.execute("PRAGMA table_info(users)")
+                }
+            else:
+                user_columns = {
+                    row["name"]
+                    for row in connection.execute(
+                        """
+                        SELECT column_name AS name
+                        FROM information_schema.columns
+                        WHERE table_schema = current_schema() AND table_name = ?
+                        """,
+                        ("users",),
+                    )
+                }
+            for column, definition in (
+                ("email_verified", "INTEGER NOT NULL DEFAULT 1"),
+                ("surname", "TEXT NOT NULL DEFAULT ''"),
+                ("phone", "TEXT NOT NULL DEFAULT ''"),
+                ("address", "TEXT NOT NULL DEFAULT ''"),
+                ("gender", "TEXT NOT NULL DEFAULT ''"),
+                ("profile_image", "TEXT NOT NULL DEFAULT ''"),
+                ("language", "TEXT NOT NULL DEFAULT 'en'"),
+                ("country", "TEXT NOT NULL DEFAULT 'NG'"),
+                ("currency", "TEXT NOT NULL DEFAULT 'NGN'"),
+                ("time_zone", "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if column not in user_columns:
+                    connection.execute(
+                        f"ALTER TABLE users ADD COLUMN {column} {definition}"
+                    )
             connection.execute(
-                "ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1"
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)",
+                (1, int(time.time())),
             )
-        for column, definition in (
-            ("surname", "TEXT NOT NULL DEFAULT ''"),
-            ("phone", "TEXT NOT NULL DEFAULT ''"),
-            ("address", "TEXT NOT NULL DEFAULT ''"),
-            ("gender", "TEXT NOT NULL DEFAULT ''"),
-            ("profile_image", "TEXT NOT NULL DEFAULT ''"),
-            ("language", "TEXT NOT NULL DEFAULT 'en'"),
-            ("country", "TEXT NOT NULL DEFAULT 'NG'"),
-            ("currency", "TEXT NOT NULL DEFAULT 'NGN'"),
-            ("time_zone", "TEXT NOT NULL DEFAULT ''"),
-        ):
-            if column not in user_columns:
-                connection.execute(f"ALTER TABLE users ADD COLUMN {column} {definition}")
         connection.execute("UPDATE users SET language = 'en' WHERE language = 'ar'")
+
+
+def paystack_api_request(path, payload=None):
+    if not PAYSTACK_SECRET_KEY:
+        raise RuntimeError("Paystack is not configured.")
+    body = None if payload is None else json.dumps(payload).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.paystack.co" + path,
+        data=body,
+        headers={
+            "Authorization": "Bearer " + PAYSTACK_SECRET_KEY,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="GET" if body is None else "POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            result = json.loads(response.read().decode("utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError) as error:
+        raise RuntimeError(
+            "Paystack could not be reached or returned an invalid response."
+        ) from error
+    if not isinstance(result, dict) or result.get("status") is not True:
+        raise RuntimeError("Paystack did not accept the payment request.")
+    return result.get("data")
+
+
+def normalize_order_items(items):
+    if not isinstance(items, list) or not items or len(items) > 50:
+        raise ValueError("Choose at least one product to continue.")
+    normalized = []
+    seen = set()
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("The cart contains an invalid product.")
+        product_id = item.get("id")
+        quantity = item.get("quantity")
+        if (
+            not isinstance(product_id, str)
+            or product_id not in PAYMENT_CATALOG
+            or not isinstance(quantity, int)
+            or isinstance(quantity, bool)
+            or quantity < 1
+            or quantity > 99
+            or product_id in seen
+        ):
+            raise ValueError("The cart contains an invalid product or quantity.")
+        seen.add(product_id)
+        name, price = PAYMENT_CATALOG[product_id]
+        normalized.append(
+            {"id": product_id, "name": name, "quantity": quantity, "price": price}
+        )
+    return normalized
+
+
+def order_public_data(row):
+    return {
+        "id": row["id"],
+        "reference": row["reference"],
+        "status": row["status"],
+        "paymentMethod": row["payment_method"],
+        "amountMinor": row["amount_minor"],
+        "currency": row["currency"],
+        "address": row["address"],
+        "items": json.loads(row["items_json"]),
+        "createdAt": row["created_at"],
+    }
+
+
+def apply_paystack_verification(reference, payment_data):
+    if not isinstance(payment_data, dict):
+        raise ValueError("Paystack returned an invalid verification response.")
+    if payment_data.get("reference") != reference:
+        raise ValueError("The verified payment reference does not match the order.")
+    with database_connection() as connection:
+        order = connection.execute(
+            "SELECT * FROM orders WHERE reference = ?", (reference,)
+        ).fetchone()
+        if order is None:
+            return None
+        amount = payment_data.get("amount")
+        currency = payment_data.get("currency")
+        if (
+            not isinstance(amount, int)
+            or isinstance(amount, bool)
+            or amount != order["amount_minor"]
+            or currency != order["currency"]
+        ):
+            raise ValueError("The verified payment amount does not match the order.")
+
+        provider_status = payment_data.get("status")
+        if provider_status == "success":
+            new_status = "paid"
+        elif provider_status == "failed":
+            new_status = "failed"
+        elif provider_status == "abandoned":
+            new_status = "cancelled"
+        else:
+            new_status = "pending"
+        if order["status"] != "paid" and new_status != "pending":
+            connection.execute(
+                """
+                UPDATE orders SET status = ?, updated_at = ?
+                WHERE reference = ? AND status != 'paid'
+                """,
+                (new_status, int(time.time()), reference),
+            )
+        updated = connection.execute(
+            "SELECT * FROM orders WHERE reference = ?", (reference,)
+        ).fetchone()
+        return order_public_data(updated)
 
 
 def hash_password(password, salt):
@@ -596,9 +993,13 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
             if row is None or now - row["window_started_at"] >= window:
                 connection.execute(
                     """
-                    INSERT OR REPLACE INTO auth_rate_limits
+                    INSERT INTO auth_rate_limits
                         (bucket, attempts, window_started_at, blocked_until)
                     VALUES (?, 1, ?, 0)
+                    ON CONFLICT (bucket) DO UPDATE SET
+                        attempts = excluded.attempts,
+                        window_started_at = excluded.window_started_at,
+                        blocked_until = excluded.blocked_until
                     """,
                     (bucket, now),
                 )
@@ -622,7 +1023,7 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
             try:
                 with database_connection() as connection:
                     connection.execute("SELECT 1").fetchone()
-            except sqlite3.Error as error:
+            except DatabaseError as error:
                 self.log_error("Health check database failure: %s", error)
                 self.send_json(503, {"status": "unavailable", "error": "Database unavailable."})
             else:
@@ -651,6 +1052,18 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                 self.send_json(200, {"user": None})
             else:
                 self.send_json(200, {"user": public_user(user)})
+            return
+        if request_path == "/api/orders":
+            user = self.current_user()
+            if user is None:
+                self.send_json(401, {"error": "Sign in to view your orders."})
+                return
+            with database_connection() as connection:
+                orders = connection.execute(
+                    "SELECT * FROM orders WHERE user_id = ? ORDER BY created_at DESC",
+                    (user["id"],),
+                ).fetchall()
+            self.send_json(200, {"orders": [order_public_data(row) for row in orders]})
             return
         if request_path == "/api/profile":
             user = self.current_user()
@@ -843,12 +1256,14 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                     INSERT INTO users
                         (name, email, password_hash, password_salt, created_at, email_verified)
                     VALUES (?, ?, ?, ?, ?, 1)
+                    RETURNING id
                     """,
                     (name, email, password_hash, salt, now),
                 )
+                user_id = cursor.fetchone()["id"]
                 user = connection.execute(
                     "SELECT id, name, email FROM users WHERE id = ?",
-                    (cursor.lastrowid,),
+                    (user_id,),
                 ).fetchone()
             elif not user["email_verified"]:
                 connection.execute(
@@ -887,6 +1302,9 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
         if not request_path.startswith("/api/"):
             self.send_json(404, {"error": "Not found."})
             return
+        if request_path == "/api/payments/paystack/webhook":
+            self.handle_paystack_webhook()
+            return
         if not self.request_is_same_origin():
             self.send_json(403, {"error": "Cross-origin requests are not allowed."})
             return
@@ -901,6 +1319,8 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
             "/api/password-reset/complete": ("password-reset-complete", 5, 15 * 60),
             "/api/profile/email": ("profile-email-change", 3, 60 * 60),
             "/api/profile/email/verify": ("profile-email-verify", 10, 15 * 60),
+            "/api/payments/initialize": ("payment-initialize", 8, 60 * 60),
+            "/api/payments/verify": ("payment-verify", 20, 15 * 60),
         }
         rate_limit = rate_limits.get(request_path)
         if rate_limit:
@@ -913,7 +1333,11 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                 )
                 return
         try:
-            payload = self.read_json()
+            payload = self.read_json(
+                max_bytes=16 * 1024
+                if request_path in ("/api/payments/initialize", "/api/payments/verify")
+                else 4096
+            )
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
             return
@@ -940,8 +1364,204 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
             self.start_profile_email_change(payload)
         elif request_path == "/api/profile/email/verify":
             self.verify_profile_email_change(payload)
+        elif request_path == "/api/payments/initialize":
+            self.initialize_payment(payload)
+        elif request_path == "/api/payments/verify":
+            self.verify_payment(payload)
         else:
             self.send_json(404, {"error": "Not found."})
+
+    def initialize_payment(self, payload):
+        user = self.current_user()
+        if user is None:
+            self.send_json(401, {"error": "Sign in to place an order."})
+            return
+        if not PAYSTACK_SECRET_KEY:
+            self.send_json(503, {"error": "Paystack payments are not configured yet."})
+            return
+        payment_method = payload.get("payment_method")
+        if payment_method not in ("card", "bank-transfer"):
+            self.send_json(400, {"error": "Choose card or bank transfer through Paystack."})
+            return
+        address = payload.get("address")
+        if not isinstance(address, str) or not address.strip() or len(address.strip()) > 300:
+            self.send_json(400, {"error": "Enter a delivery address between 1 and 300 characters."})
+            return
+        try:
+            items = normalize_order_items(payload.get("items"))
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
+            return
+
+        amount_minor = sum(item["price"] * item["quantity"] for item in items) * 100
+        reference = "NH-" + secrets.token_urlsafe(24)
+        now = int(time.time())
+        with database_connection() as connection:
+            connection.execute(
+                """
+                INSERT INTO orders (
+                    id, reference, user_id, status, payment_method, amount_minor,
+                    currency, address, items_json, created_at, updated_at
+                ) VALUES (?, ?, ?, 'pending', ?, ?, 'NGN', ?, ?, ?, ?)
+                """,
+                (
+                    reference,
+                    reference,
+                    user["id"],
+                    payment_method,
+                    amount_minor,
+                    address.strip(),
+                    json.dumps(items, separators=(",", ":")),
+                    now,
+                    now,
+                ),
+            )
+
+        channels = ["card"] if payment_method == "card" else ["bank_transfer"]
+        try:
+            result = paystack_api_request(
+                "/transaction/initialize",
+                {
+                    "email": user["email"],
+                    "amount": amount_minor,
+                    "currency": "NGN",
+                    "reference": reference,
+                    "callback_url": PUBLIC_BASE_URL + "/dashboard.html",
+                    "channels": channels,
+                    "metadata": {
+                        "order_id": reference,
+                        "payment_method": payment_method,
+                    },
+                },
+            )
+        except RuntimeError as error:
+            with database_connection() as connection:
+                connection.execute(
+                    "UPDATE orders SET status = 'failed', updated_at = ? WHERE reference = ? AND status = 'pending'",
+                    (int(time.time()), reference),
+                )
+            status = 503 if str(error) == "Paystack is not configured." else 502
+            self.send_json(status, {"error": str(error)})
+            return
+
+        authorization_url = result.get("authorization_url") if isinstance(result, dict) else None
+        returned_reference = result.get("reference") if isinstance(result, dict) else None
+        parsed_url = urlsplit(authorization_url or "")
+        if (
+            returned_reference != reference
+            or parsed_url.scheme != "https"
+            or parsed_url.hostname != "checkout.paystack.com"
+        ):
+            with database_connection() as connection:
+                connection.execute(
+                    "UPDATE orders SET status = 'failed', updated_at = ? WHERE reference = ? AND status = 'pending'",
+                    (int(time.time()), reference),
+                )
+            self.send_json(502, {"error": "Paystack returned an invalid checkout response."})
+            return
+        self.send_json(
+            201,
+            {
+                "authorization_url": authorization_url,
+                "reference": reference,
+                "status": "pending",
+                "amountMinor": amount_minor,
+                "currency": "NGN",
+            },
+        )
+
+    def verify_payment(self, payload):
+        user = self.current_user()
+        if user is None:
+            self.send_json(401, {"error": "Sign in to verify your order."})
+            return
+        reference = payload.get("reference")
+        if not isinstance(reference, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", reference):
+            self.send_json(400, {"error": "Invalid payment reference."})
+            return
+        with database_connection() as connection:
+            order = connection.execute(
+                "SELECT reference FROM orders WHERE reference = ? AND user_id = ?",
+                (reference, user["id"]),
+            ).fetchone()
+        if order is None:
+            self.send_json(404, {"error": "Order not found."})
+            return
+        try:
+            verification = paystack_api_request(
+                "/transaction/verify/" + urllib.parse.quote(reference, safe="")
+            )
+            result = apply_paystack_verification(reference, verification)
+        except RuntimeError as error:
+            self.send_json(502, {"error": str(error)})
+            return
+        except ValueError as error:
+            self.send_json(409, {"error": str(error)})
+            return
+        if result is None:
+            self.send_json(404, {"error": "Order not found."})
+            return
+        self.send_json(200, {"order": result})
+
+    def handle_paystack_webhook(self):
+        if not PAYSTACK_SECRET_KEY:
+            self.send_json(503, {"error": "Paystack is not configured."})
+            return
+        if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "application/json":
+            self.send_json(400, {"error": "Invalid webhook content type."})
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            self.send_json(400, {"error": "Invalid webhook body."})
+            return
+        if length < 1 or length > 1024 * 1024:
+            self.send_json(400, {"error": "Invalid webhook body."})
+            return
+        raw_body = self.rfile.read(length)
+        if len(raw_body) != length:
+            self.send_json(400, {"error": "Incomplete webhook body."})
+            return
+        supplied_signature = self.headers.get("x-paystack-signature", "")
+        expected_signature = hmac.new(
+            PAYSTACK_SECRET_KEY.encode("utf-8"), raw_body, hashlib.sha512
+        ).hexdigest()
+        if not hmac.compare_digest(supplied_signature, expected_signature):
+            self.send_json(401, {"error": "Invalid webhook signature."})
+            return
+        try:
+            event = json.loads(raw_body.decode("utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            self.send_json(400, {"error": "Invalid webhook JSON."})
+            return
+        if not isinstance(event, dict):
+            self.send_json(400, {"error": "Invalid webhook event."})
+            return
+        if event.get("event") != "charge.success":
+            self.send_json(200, {"received": True})
+            return
+        event_data = event.get("data")
+        reference = event_data.get("reference") if isinstance(event_data, dict) else None
+        if not isinstance(reference, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", reference):
+            self.send_json(400, {"error": "Invalid payment reference."})
+            return
+        try:
+            verification = paystack_api_request(
+                "/transaction/verify/" + urllib.parse.quote(reference, safe="")
+            )
+            result = apply_paystack_verification(reference, verification)
+        except RuntimeError as error:
+            self.log_error("Paystack webhook verification failed: %s", error)
+            self.send_json(502, {"error": "Payment verification is temporarily unavailable."})
+            return
+        except ValueError as error:
+            self.log_error("Paystack webhook payment mismatch: %s", error)
+            self.send_json(409, {"error": "The payment does not match the order."})
+            return
+        if result is None:
+            self.send_json(404, {"error": "Order not found."})
+            return
+        self.send_json(200, {"received": True, "status": result["status"]})
 
     def save_username(self, payload):
         user = self.current_user()
@@ -971,7 +1591,7 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                     """,
                     (user["id"],),
                 ).fetchone()
-        except sqlite3.IntegrityError:
+        except DatabaseIntegrityError:
             self.send_json(409, {"error": "That username is already taken."})
             return
         self.send_json(200, {"profile": dict(profile)})
@@ -1008,9 +1628,15 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
         with database_connection() as connection:
             connection.execute(
                 """
-                INSERT OR REPLACE INTO profile_email_changes
+                INSERT INTO profile_email_changes
                     (user_id, pending_email, challenge_hash, code_hash, expires_at, attempts)
                 VALUES (?, ?, ?, ?, ?, 0)
+                ON CONFLICT (user_id) DO UPDATE SET
+                    pending_email = excluded.pending_email,
+                    challenge_hash = excluded.challenge_hash,
+                    code_hash = excluded.code_hash,
+                    expires_at = excluded.expires_at,
+                    attempts = excluded.attempts
                 """,
                 (
                     user["id"],
@@ -1330,6 +1956,7 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                     INSERT INTO users
                         (name, email, password_hash, password_salt, created_at, email_verified)
                     VALUES (?, ?, ?, ?, ?, ?)
+                    RETURNING id
                     """,
                     (
                         name.strip(),
@@ -1340,7 +1967,7 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                         0,
                     ),
                 )
-                user_id = cursor.lastrowid
+                user_id = cursor.fetchone()["id"]
                 user = connection.execute(
                     "SELECT id, name, email FROM users WHERE id = ?", (user_id,)
                 ).fetchone()
@@ -1358,7 +1985,7 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
                         int(time.time()),
                     ),
                 )
-        except sqlite3.IntegrityError:
+        except DatabaseIntegrityError:
             self.send_json(409, {"error": "An account with that email already exists."})
             return
 

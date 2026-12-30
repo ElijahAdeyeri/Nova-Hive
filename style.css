@@ -556,8 +556,12 @@ footer {
     gap: 8px;
 }
 
-.dashboard-topbar-logo {
+.dashboard-shell .dashboard-topbar-logo {
     display: none;
+}
+
+.dashboard-shell.is-sidebar-collapsed .dashboard-topbar-logo {
+    display: inline-flex;
 }
 
 .dashboard-shell.is-sidebar-collapsed .dashboard-sidebar {
@@ -3166,13 +3170,12 @@ footer {
         flex: 0 0 auto;
     }
 
-    .dashboard-topbar-logo {
-        display: inline-flex;
+    .dashboard-shell.is-sidebar-collapsed .dashboard-topbar-logo {
         font-size: 18px;
     }
 
     .dashboard-shell:not(.is-sidebar-collapsed) .dashboard-topbar-logo {
-        visibility: hidden;
+        display: none;
     }
 
     .dashboard-shell.is-sidebar-collapsed .dashboard-topbar {
@@ -3296,39 +3299,72 @@ footer {
 
 @media (max-width: 380px) {
     .dashboard-shell {
-        --dashboard-mobile-topbar-height: 105px;
+        --dashboard-mobile-topbar-height: 64px;
     }
 
     .dashboard-topbar {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        align-content: center;
-        gap: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 5px;
         height: var(--dashboard-mobile-topbar-height);
         min-height: var(--dashboard-mobile-topbar-height);
         margin-right: -12px;
         margin-left: -12px;
-        padding-top: 8px;
-        padding-bottom: 8px;
-        padding-right: 12px;
-        padding-left: 12px;
+        padding: 8px;
     }
 
-    .shopping-dashboard-tools {
-        width: 100%;
-        justify-content: space-between;
+    .dashboard-topbar-brand {
+        min-width: 0;
         gap: 4px;
     }
 
+    .dashboard-topbar-logo {
+        font-size: 16px;
+    }
+
+    .sidebar-toggle {
+        width: 32px;
+        height: 32px;
+        flex-basis: 32px;
+        border-radius: 10px;
+    }
+
+    .notification-toggle,
+    .theme-toggle,
+    .header-logout {
+        width: 32px;
+        height: 32px;
+    }
+
+    .theme-toggle,
+    .header-logout {
+        flex-basis: 32px;
+    }
+
+    .dashboard-login {
+        min-height: 32px;
+        padding-right: 7px;
+        padding-left: 7px;
+        font-size: 11px;
+    }
+
+    .shopping-dashboard-tools {
+        width: auto;
+        flex: 0 1 auto;
+        justify-content: flex-end;
+        gap: 3px;
+    }
+
     .shopping-dashboard-tools .dashboard-login {
-        padding-right: 8px;
-        padding-left: 8px;
+        padding-right: 7px;
+        padding-left: 7px;
     }
 
     .cart-toggle {
-        gap: 5px;
-        padding-right: 9px;
-        padding-left: 9px;
+        min-height: 32px;
+        gap: 4px;
+        padding: 6px;
     }
 
     .dashboard-main {
