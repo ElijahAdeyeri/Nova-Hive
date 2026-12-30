@@ -47,9 +47,16 @@
             </nav>
 
         </aside>
+        <button class="dashboard-sidebar-backdrop" type="button" aria-label="Close navigation sidebar" data-sidebar-backdrop hidden></button>
 
         <main class="dashboard-main">
             <div class="dashboard-topbar">
+                <div class="dashboard-topbar-brand">
+                    <a class="dashboard-logo dashboard-topbar-logo" href="index.html" aria-label="Nova Hive home">
+                        <span aria-hidden="true"><span class="dashboard-logo-letter">N</span><span class="dashboard-logo-letter">o</span><span class="dashboard-logo-letter">v</span><span class="dashboard-logo-letter">a</span></span>
+                        <strong aria-hidden="true"><span class="dashboard-logo-letter">H</span><span class="dashboard-logo-letter">i</span><span class="dashboard-logo-letter">v</span><span class="dashboard-logo-letter">e</span></strong>
+                    </a>
+                </div>
                 <div class="shopping-dashboard-tools">
                     <div class="notification-wrap">
                         <button class="notification-toggle" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notification-panel" data-notification-toggle>
@@ -65,18 +72,18 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-moon><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z"></path></svg>
                         <svg viewBox="0 0 24 24" aria-hidden="true" data-theme-sun hidden><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
                     </button>
-                    <a class="dashboard-login" href="index.html?auth=1" data-dashboard-login>Sign in</a>
+                    <a class="dashboard-login" href="#sign-in" data-dashboard-login data-login-open>Sign in</a>
                     <a class="header-logout" href="index.html" aria-label="Log out" title="Log out" data-logout hidden>
                         <svg class="fa-duotone fa-solid fa-right-from-bracket" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5"></path><path d="M13 8l4 4-4 4m4-4H8"></path></svg>
                     </a>
                     <div class="cart-wrap">
-                        <button class="cart-toggle" type="button" aria-expanded="false" aria-controls="cart-panel" data-cart-toggle>
+                        <button class="cart-toggle" type="button" aria-label="Cart" aria-expanded="false" aria-controls="cart-panel" data-cart-toggle>
                             <svg class="cart-icon" viewBox="0 0 24 24" aria-hidden="true">
                                 <path d="M2.5 4h2.3l2.4 11.1a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 1.9-1.5L22 8H6"></path>
                                 <circle cx="10" cy="20" r="1.2"></circle>
                                 <circle cx="18" cy="20" r="1.2"></circle>
                             </svg>
-                            <span>Cart</span>
+                            <span class="cart-toggle-label">Cart</span>
                             <span class="cart-count" data-cart-count aria-live="polite" aria-atomic="true">0</span>
                         </button>
                         <dialog class="cart-panel" id="cart-panel" data-cart-panel aria-labelledby="cart-title">
@@ -171,7 +178,7 @@
                     <h2>Sign-in protection</h2>
                     <p>Nova Hive sends a six-digit email verification code when you sign in.</p>
                     <p>Account email: <strong data-security-email>Sign in to view your account email.</strong></p>
-                    <a class="button button-dark" href="index.html?auth=1">Manage sign-in and password</a>
+                    <a class="button button-dark" href="#sign-in" data-login-open>Manage sign-in and password</a>
                 </div>
             </section>
 
@@ -404,6 +411,130 @@
                 <span><strong>Go to My Orders</strong><small>Review your confirmed order</small></span>
             </button>
         </div>
+    </dialog>
+
+    <dialog class="login-dialog auth-login-dialog" data-login-dialog aria-labelledby="login-title">
+        <button class="auth-dialog-close" type="button" aria-label="Close sign-in" data-login-cancel>&times;</button>
+        <div class="auth-login-layout">
+            <aside class="auth-brand-panel" aria-label="Nova Hive shopping">
+                <span class="auth-brand-orbit" aria-hidden="true"></span>
+                <p class="auth-brand-eyebrow">THE NOVA HIVE EDIT</p>
+                <p class="auth-brand-headline">A little detail.<br>A lot of you.</p>
+                <p class="auth-brand-copy">Thoughtful finds for your everyday, gathered in one place.</p>
+                <span class="auth-brand-footnote">YOUR NEXT FAVOURITE IS WAITING</span>
+            </aside>
+            <form class="auth-form-panel" method="post" data-login-form>
+                <img class="auth-form-logo" src="shop-logo-transparent.png" alt="Nova Hive">
+                <p class="auth-dialog-kicker">MEMBER ACCESS</p>
+                <h2 id="login-title">Welcome Back!</h2>
+                <p class="auth-description" data-auth-description>Sign in to continue your shopping experience.</p>
+                <a class="google-signin-button" href="/api/auth/google/start" data-google-auth-option>
+                    <span class="google-signin-mark" aria-hidden="true">G</span>
+                    Continue with Google
+                </a>
+                <div class="auth-divider"><span>or continue with email</span></div>
+                <div class="auth-login-credentials" data-auth-credentials>
+                    <div data-register-name hidden>
+                        <label for="login-name">First name</label>
+                        <input id="login-name" name="name" type="text" autocomplete="given-name" maxlength="60">
+                    </div>
+                    <label for="login-email">Email address</label>
+                    <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+                    <label for="login-password">Password</label>
+                    <div class="auth-password-control">
+                        <input id="login-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128" placeholder="Enter your password">
+                        <button class="auth-password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false">Show</button>
+                    </div>
+                </div>
+                <div class="auth-login-options" data-auth-login-options>
+                    <label class="auth-remember-option" for="remember-me">
+                        <input id="remember-me" name="remember" type="checkbox" data-remember-me>
+                        <span>Remember me</span>
+                    </label>
+                    <button class="auth-text-link" type="button" data-password-reset-open>Forgot password?</button>
+                </div>
+                <div class="login-code-fields" data-login-code-fields hidden>
+                    <label for="login-verification-code">Six-digit email verification code</label>
+                    <input id="login-verification-code" name="verification-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6">
+                    <p class="auth-code-hint" data-login-code-hint></p>
+                    <div class="auth-code-actions">
+                        <button class="auth-mode-toggle" type="button" data-registration-code-resend hidden>Resend verification code</button>
+                        <button class="auth-mode-toggle" type="button" data-login-code-back>Use a different email</button>
+                    </div>
+                </div>
+                <p class="auth-error" role="alert" data-auth-error hidden></p>
+                <p class="auth-login-success" role="status" aria-live="polite" data-login-success hidden></p>
+                <button class="button button-dark auth-submit-button" type="submit" data-auth-submit>
+                    <span data-auth-submit-label>Login</span>
+                </button>
+                <p class="auth-switch-line">
+                    <span data-auth-mode-prompt>Don't have an account?</span>
+                    <button class="auth-text-link" type="button" data-auth-mode-toggle>Create Account</button>
+                </p>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog class="auth-notice-dialog" data-auth-notice-dialog aria-labelledby="auth-notice-title">
+        <div class="auth-notice-icon" aria-hidden="true">!</div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT SUPPORT</span></p>
+        <h2 id="auth-notice-title" data-auth-notice-title>Sign-in notice</h2>
+        <p class="auth-notice-message" data-auth-notice-message></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-auth-notice-close>Close</button>
+            <button class="button button-dark" type="button" data-auth-notice-primary hidden></button>
+        </div>
+    </dialog>
+
+    <dialog class="auth-success-dialog" data-auth-success-dialog aria-labelledby="auth-success-title">
+        <div class="auth-success-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"></path></svg>
+        </div>
+        <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT SECURE</span></p>
+        <h2 id="auth-success-title" data-auth-success-title>You're all set</h2>
+        <p class="auth-success-message" data-auth-success-message></p>
+        <div class="auth-success-account">
+            <span>ACCOUNT EMAIL</span>
+            <strong data-auth-success-email></strong>
+        </div>
+        <button class="button button-dark auth-success-continue" type="button" data-auth-success-continue>
+            Continue to your dashboard
+        </button>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-email-verify-dialog aria-labelledby="email-verify-title">
+        <p class="auth-dialog-kicker">NOVA HIVE <span>EMAIL CONFIRMATION</span></p>
+        <h2 id="email-verify-title">Verify your email</h2>
+        <p>Confirm your email address to activate your account and continue securely.</p>
+        <p class="auth-error" role="alert" data-email-verify-error hidden></p>
+        <div class="login-dialog-actions">
+            <button class="button button-light" type="button" data-email-verify-cancel>Cancel</button>
+            <button class="button button-dark" type="button" data-email-verify-submit>Verify email</button>
+        </div>
+    </dialog>
+
+    <dialog class="login-dialog auth-flow-dialog" data-password-reset-dialog aria-labelledby="password-reset-title">
+        <form method="post" data-password-reset-form>
+            <p class="auth-dialog-kicker">NOVA HIVE <span>ACCOUNT RECOVERY</span></p>
+            <h2 id="password-reset-title" data-password-reset-title>Reset your password</h2>
+            <p data-password-reset-description>Enter your account email and we’ll send you a secure reset link.</p>
+            <div data-reset-email-fields>
+                <label for="reset-email">Email address</label>
+                <input id="reset-email" name="email" type="email" autocomplete="email" required maxlength="254">
+            </div>
+            <div data-reset-password-fields hidden>
+                <label for="reset-new-password">New password</label>
+                <input id="reset-new-password" name="new-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+                <label for="reset-confirm-password">Confirm new password</label>
+                <input id="reset-confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" maxlength="128">
+                <p class="auth-code-hint">Use 8–128 characters with an uppercase letter, a lowercase letter, a number, and a symbol.</p>
+            </div>
+            <p class="auth-error auth-flow-feedback" role="status" data-password-reset-message hidden></p>
+            <div class="login-dialog-actions">
+                <button class="button button-light" type="button" data-password-reset-close>Cancel</button>
+                <button class="button button-dark" type="submit" data-password-reset-submit>Send reset link</button>
+            </div>
+        </form>
     </dialog>
 
     <dialog class="login-dialog auth-flow-dialog" data-first-name-dialog aria-labelledby="first-name-title">

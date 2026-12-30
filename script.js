@@ -200,8 +200,14 @@ const registerNameField = document.querySelector("[data-register-name]");
 const authTitle = document.querySelector("#login-title");
 const authDescription = document.querySelector("[data-auth-description]");
 const authSubmit = document.querySelector("[data-auth-submit]");
+const authSubmitLabel = document.querySelector("[data-auth-submit-label]");
 const authModeToggle = document.querySelector("[data-auth-mode-toggle]");
+const authModePrompt = document.querySelector("[data-auth-mode-prompt]");
 const authCredentials = document.querySelector("[data-auth-credentials]");
+const authLoginOptions = document.querySelector("[data-auth-login-options]");
+const rememberMeInput = document.querySelector("[data-remember-me]");
+const passwordToggle = document.querySelector("[data-password-toggle]");
+const loginSuccess = document.querySelector("[data-login-success]");
 const googleAuthOption = document.querySelector("[data-google-auth-option]");
 const loginCodeFields = document.querySelector("[data-login-code-fields]");
 const loginCodeInput = document.querySelector("#login-verification-code");
@@ -627,6 +633,10 @@ function clearAuthError() {
         error.textContent = "";
         error.hidden = true;
     }
+    if (loginSuccess) {
+        loginSuccess.textContent = "";
+        loginSuccess.hidden = true;
+    }
 }
 
 function showAuthNotice(title, message, returnDialog, action) {
@@ -652,6 +662,26 @@ function showAuthFailure(error, returnDialog) {
     let title = "We couldn't complete that";
     let action = null;
     const requestFailed = error.message === authRequestHelp;
+    if (returnDialog === loginDialog && authMode === "login") {
+        const inlineError = loginDialog.querySelector("[data-auth-error]");
+        if (inlineError) {
+            if (error.status === 401) {
+                inlineError.textContent = "That email and password combination isn't correct.";
+            } else if (error.status === 403) {
+                inlineError.textContent = error.message;
+            } else if (error.status === 404) {
+                inlineError.textContent = "We couldn't find an account with that email address.";
+            } else if (error.status === 429) {
+                inlineError.textContent = "Too many sign-in attempts. Please wait a moment and try again.";
+            } else if (requestFailed) {
+                inlineError.textContent = "Unable to complete sign-in right now. Please try again.";
+            } else {
+                inlineError.textContent = error.message;
+            }
+            inlineError.hidden = false;
+            return;
+        }
+    }
     if (error.status === 404) {
         title = returnDialog === passwordResetDialog ? "Email address not found" : "Account not found";
         if (returnDialog === loginDialog || returnDialog === passwordResetDialog) {
@@ -781,17 +811,23 @@ function setAuthMode(mode) {
     loginCodeInput.required = false;
     loginCodeInput.value = "";
     loginCodeFields.querySelector("label").textContent = "Six-digit email verification code";
+    loginPasswordInput.type = "password";
+    passwordToggle.textContent = "Show";
+    passwordToggle.setAttribute("aria-label", "Show password");
+    passwordToggle.setAttribute("aria-pressed", "false");
     registrationCodeResend.hidden = true;
-    authTitle.textContent = registering ? "Create your account" : "Welcome to Nova Hive";
+    authTitle.textContent = registering ? "Create Your Account" : "Welcome Back!";
     authDescription.textContent = registering
-        ? "Create an account to continue to your Nova Hive dashboard."
-        : "Sign in to continue to your account.";
+        ? "Create an account to continue your shopping experience."
+        : "Sign in to continue your shopping experience.";
     registerNameField.hidden = !registering;
     loginPasswordInput.autocomplete = registering ? "new-password" : "current-password";
-    authSubmit.textContent = registering ? "Sign up" : "Login";
-    authModeToggle.textContent = registering ? "Already have an account? Login" : "Sign up";
+    authSubmitLabel.textContent = registering ? "Create Account" : "Login";
+    authModePrompt.textContent = registering ? "Already have an account?" : "Don't have an account?";
+    authModeToggle.textContent = registering ? "Login" : "Create Account";
     authModeToggle.hidden = false;
     passwordResetOpen.hidden = registering;
+    authLoginOptions.hidden = registering;
     clearAuthError();
 }
 
@@ -813,9 +849,10 @@ function setRegistrationVerificationMode(challenge, email) {
     loginCodeFields.querySelector("label").textContent = "Six-digit email verification code";
     loginCodeHint.textContent = "Check your inbox and spam folder. The code can be used once.";
     registrationCodeResend.hidden = false;
-    authSubmit.textContent = "Verify email";
+    authSubmitLabel.textContent = "Verify email";
     authModeToggle.hidden = true;
     passwordResetOpen.hidden = true;
+    authLoginOptions.hidden = true;
     clearAuthError();
     loginCodeInput.focus();
 }
@@ -985,20 +1022,33 @@ async function signOut(redirect) {
     }
 }
 
+function openLoginDialog() {
+    if (!loginDialog) {
+        window.location.href = "index.html?auth=1";
+        return;
+    }
+    if (!loginDialog.open) {
+        loginDialog.showModal();
+    }
+    (authMode === "registration-code" ? loginCodeInput : loginEmailInput).focus();
+}
+
 if (authToggle) {
     authToggle.addEventListener("click", () => {
         if (currentUser) {
             signOut(false);
             return;
         }
-        if (loginDialog && typeof loginDialog.showModal === "function") {
-            loginDialog.showModal();
-            loginEmailInput.focus();
-        } else {
-            window.location.href = "index.html?auth=1";
-        }
+        openLoginDialog();
     });
 }
+
+document.querySelectorAll("[data-login-open]").forEach((control) => {
+    control.addEventListener("click", (event) => {
+        event.preventDefault();
+        openLoginDialog();
+    });
+});
 
 if (loginForm) {
     setAuthMode("login");
@@ -1031,11 +1081,26 @@ if (loginForm) {
             };
             if (submittedMode === "register") {
                 payload.name = loginNameInput.value.trim();
+            } else if (submittedMode === "login") {
+                payload.remember = rememberMeInput.checked;
             }
         }
         authSubmit.disabled = true;
+        authSubmit.classList.add("is-loading");
+        authSubmit.setAttribute("aria-busy", "true");
+        authSubmitLabel.textContent = submittedMode === "login"
+            ? "Signing you in..."
+            : submittedMode === "register"
+                ? "Creating account..."
+                : "Verifying...";
+        const minimumLoginDelay = submittedMode === "login"
+            ? new Promise((resolve) => window.setTimeout(resolve, 3000))
+            : Promise.resolve();
         try {
             const result = await authRequest(endpoint, payload);
+            if (submittedMode === "login") {
+                await minimumLoginDelay;
+            }
             if (submittedMode === "registration-code") {
                 displayUser(result.user);
                 showAuthSuccess(result.user, { kind: "verification" });
@@ -1049,7 +1114,10 @@ if (loginForm) {
                 displayUser(result.user);
             }
             if (submittedMode === "login") {
-                window.location.href = "dashboard.html";
+                loginSuccess.textContent = "Login successful! Welcome to NovaHive.";
+                loginSuccess.hidden = false;
+                await new Promise((resolve) => window.setTimeout(resolve, 900));
+                window.location.assign("dashboard.html");
                 return;
             }
             showAuthSuccess(result.user, {
@@ -1057,9 +1125,19 @@ if (loginForm) {
                 requiresVerification: Boolean(result.requiresVerification)
             });
         } catch (error) {
+            if (submittedMode === "login") {
+                await minimumLoginDelay;
+            }
             showAuthFailure(error, loginDialog);
         } finally {
             authSubmit.disabled = false;
+            authSubmit.classList.remove("is-loading");
+            authSubmit.removeAttribute("aria-busy");
+            authSubmitLabel.textContent = authMode === "registration-code"
+                ? "Verify email"
+                : authMode === "register"
+                    ? "Create Account"
+                    : "Login";
         }
     });
 }
@@ -1230,6 +1308,16 @@ if (authModeToggle) {
     });
 }
 
+if (passwordToggle) {
+    passwordToggle.addEventListener("click", () => {
+        const showPassword = loginPasswordInput.type === "password";
+        loginPasswordInput.type = showPassword ? "text" : "password";
+        passwordToggle.textContent = showPassword ? "Hide" : "Show";
+        passwordToggle.setAttribute("aria-label", showPassword ? "Hide password" : "Show password");
+        passwordToggle.setAttribute("aria-pressed", String(showPassword));
+    });
+}
+
 if (authSuccessContinue) {
     authSuccessContinue.addEventListener("click", () => {
         if (authSuccessAction === "signin") {
@@ -1263,6 +1351,9 @@ const verificationToken = authQuery.get("verify");
 const resetToken = authQuery.get("reset");
 const googleStatus = authQuery.get("google");
 const googleErrorReason = authQuery.get("reason");
+if (authQuery.has("auth") && loginDialog) {
+    openLoginDialog();
+}
 const googleErrorMessages = {
     "not-configured": "Google sign-in has not been configured yet. Please use email and password or contact the site administrator.",
     "rate-limited": "Too many Google sign-in attempts. Please wait a few minutes and try again.",
@@ -1300,15 +1391,16 @@ authRequest("/api/me")
             removeAuthTokenFromAddress();
         }
         if (!result.user && authQuery.has("auth") && loginDialog) {
-            loginDialog.showModal();
             loginEmailInput.focus();
+        } else if (result.user && authQuery.has("auth") && loginDialog) {
+            loginDialog.close();
+            window.location.assign("dashboard.html");
         }
     })
     .catch(() => {
         displayUser(null);
         loadProfile();
         if (loginDialog && authQuery.has("auth")) {
-            loginDialog.showModal();
             loginEmailInput.focus();
         }
     });
@@ -1356,24 +1448,101 @@ const sidebarToggle = document.querySelector("[data-sidebar-toggle]");
 const dashboardSidebar = document.querySelector("#dashboard-sidebar");
 const dashboardSidebarHeader = document.querySelector(".dashboard-sidebar-header");
 const dashboardTopbar = document.querySelector(".dashboard-topbar");
+const dashboardTopbarBrand = document.querySelector(".dashboard-topbar-brand");
+const dashboardSidebarBackdrop = document.querySelector("[data-sidebar-backdrop]");
+const dashboardMobileNavigation = window.matchMedia("(max-width: 680px)");
+const dashboardSidebarLogo = dashboardSidebar && dashboardSidebar.querySelector(".dashboard-logo");
+const dashboardTopbarLogo = document.querySelector(".dashboard-topbar-logo");
 
-if (dashboardShell && sidebarToggle && dashboardSidebar && dashboardSidebarHeader && dashboardTopbar) {
-    sidebarToggle.addEventListener("click", () => {
-        const isCollapsed = !dashboardShell.classList.contains("is-sidebar-collapsed");
-        if (isCollapsed) {
-            dashboardTopbar.insertBefore(sidebarToggle, dashboardTopbar.firstChild);
+function animateDashboardLogo(logo) {
+    if (!logo) {
+        return;
+    }
+    logo.classList.remove("is-animating");
+    void logo.offsetWidth;
+    logo.classList.add("is-animating");
+}
+
+function setDashboardSidebarCollapsed(isCollapsed) {
+    if (!dashboardShell || !sidebarToggle || !dashboardSidebar) {
+        return;
+    }
+    dashboardShell.classList.toggle("is-sidebar-collapsed", isCollapsed);
+    sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
+    sidebarToggle.setAttribute(
+        "aria-label",
+        isCollapsed ? "Show navigation sidebar" : "Hide navigation sidebar"
+    );
+    sidebarToggle.title = isCollapsed ? "Show navigation sidebar" : "Hide navigation sidebar";
+    dashboardSidebar.setAttribute("aria-hidden", String(isCollapsed));
+    dashboardSidebar.inert = isCollapsed;
+    document.body.classList.toggle(
+        "dashboard-sidebar-open",
+        !isCollapsed && dashboardMobileNavigation.matches
+    );
+    if (dashboardSidebarBackdrop) {
+        dashboardSidebarBackdrop.hidden = isCollapsed || !dashboardMobileNavigation.matches;
+    }
+    animateDashboardLogo(
+        dashboardMobileNavigation.matches
+            ? (isCollapsed ? dashboardTopbarLogo : dashboardSidebarLogo)
+            : (isCollapsed ? null : dashboardSidebarLogo)
+    );
+    if (
+        isCollapsed
+        && dashboardMobileNavigation.matches
+        && (dashboardSidebar.contains(document.activeElement) || document.activeElement === dashboardSidebarBackdrop)
+    ) {
+        sidebarToggle.focus();
+    }
+}
+
+if (
+    dashboardShell
+    && sidebarToggle
+    && dashboardSidebar
+    && dashboardSidebarHeader
+    && dashboardTopbar
+    && dashboardTopbarBrand
+) {
+    function placeSidebarToggle() {
+        if (dashboardMobileNavigation.matches || dashboardShell.classList.contains("is-sidebar-collapsed")) {
+            dashboardTopbarBrand.insertBefore(sidebarToggle, dashboardTopbarBrand.firstElementChild);
         } else {
             dashboardSidebarHeader.appendChild(sidebarToggle);
         }
-        dashboardShell.classList.toggle("is-sidebar-collapsed", isCollapsed);
-        sidebarToggle.setAttribute("aria-expanded", String(!isCollapsed));
-        sidebarToggle.setAttribute(
-            "aria-label",
-            isCollapsed ? "Show navigation sidebar" : "Hide navigation sidebar"
-        );
-        sidebarToggle.title = isCollapsed ? "Show navigation sidebar" : "Hide navigation sidebar";
-        dashboardSidebar.setAttribute("aria-hidden", String(isCollapsed));
-        dashboardSidebar.inert = isCollapsed;
+    }
+
+    setDashboardSidebarCollapsed(
+        dashboardMobileNavigation.matches || dashboardShell.classList.contains("is-sidebar-collapsed")
+    );
+    placeSidebarToggle();
+
+    sidebarToggle.addEventListener("click", () => {
+        const isCollapsed = !dashboardShell.classList.contains("is-sidebar-collapsed");
+        setDashboardSidebarCollapsed(isCollapsed);
+        placeSidebarToggle();
+    });
+
+    if (dashboardSidebarBackdrop) {
+        dashboardSidebarBackdrop.addEventListener("click", () => {
+            setDashboardSidebarCollapsed(true);
+        });
+    }
+
+    dashboardMobileNavigation.addEventListener("change", (event) => {
+        setDashboardSidebarCollapsed(event.matches);
+        placeSidebarToggle();
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (
+            event.key === "Escape"
+            && dashboardMobileNavigation.matches
+            && !dashboardShell.classList.contains("is-sidebar-collapsed")
+        ) {
+            setDashboardSidebarCollapsed(true);
+        }
     });
 }
 
@@ -1389,6 +1558,9 @@ document.querySelectorAll("[data-dashboard-nav]").forEach((navLink) => {
         navLink.setAttribute("aria-current", "page");
         showDashboardPage(navLink.dataset.view || "shopping-dashboard");
         window.history.replaceState(null, "", window.location.pathname + "#" + (navLink.dataset.view || "shopping-dashboard"));
+        if (dashboardMobileNavigation.matches) {
+            setDashboardSidebarCollapsed(true);
+        }
     });
 });
 
@@ -3180,7 +3352,7 @@ if (productGrid) {
         if (action === "choose-payment") {
             paymentMethod.focus();
         } else if (action === "signin") {
-            window.location.href = "index.html?auth=1";
+            openLoginDialog();
         } else {
             checkoutButton.focus();
         }
@@ -3191,13 +3363,7 @@ if (productGrid) {
             return;
         }
         if (!currentUser) {
-            paymentPromptTitle.textContent = "Sign in to continue";
-            paymentPromptMessage.textContent =
-                "Please sign in to confirm your delivery details and continue to payment.";
-            paymentPromptAction.textContent = "Sign in";
-            paymentPromptAction.dataset.promptAction = "signin";
-            paymentPrompt.showModal();
-            paymentPromptAction.focus();
+            openLoginDialog();
             return;
         }
         if (!paymentMethods.includes(paymentMethod.value)) {

@@ -24,10 +24,10 @@ The homepage, About page, and dashboard remain usable without an account. Authen
 4. In the Render service's Environment settings, add the SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `SMTP_USE_SSL`) and Google OAuth secrets (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`). Keep them in Render's server-side environment only. The project `.env` is local-only and ignored by deployments.
 5. In Google Cloud Console, add this authorized redirect URI to the OAuth client:
 
-   `https://nova-hive-rdxi.vercel.app/api/auth/google/callback`
+   `https://nova-hive-nfzm.vercel.app/api/auth/google/callback`
 
    The production backend uses the Vercel URL as `PUBLIC_BASE_URL`, so password-reset links and Google callbacks return to the storefront.
-6. Check `https://nova-hive-rdxi.vercel.app/api/health`; it should return `{"status":"ok"}`. This check also verifies that the backend can query its database.
+6. Check `https://nova-hive-nfzm.vercel.app/api/health`; it should return `{"status":"ok"}`. This check also verifies that the backend can query its database.
 
 The existing local SQLite database is not uploaded or copied automatically. Before enabling production account access, make a private backup and securely migrate that database to `/var/data/nova_hive.sqlite3` on the Render disk; never commit or upload the database through the Vercel static deployment. The live Vercel deployment must be redeployed with `.vercelignore` and the `/data/...` block in `vercel.json` to stop serving the old static data path.
 
@@ -51,7 +51,7 @@ Restart `py server.py` after editing `.env`. To test delivery, register a new ac
 Google sign-in uses the existing Python server and SQLite account/session database. In Google Cloud Console, configure the OAuth consent screen and create an OAuth client ID for a **Web application**. Add this exact authorized redirect URI:
 
 - Local: `http://127.0.0.1:8000/api/auth/google/callback`
-- Production: `https://nova-hive-rdxi.vercel.app/api/auth/google/callback`
+- Production: `https://nova-hive-nfzm.vercel.app/api/auth/google/callback`
 
 Put the resulting client ID and client secret in the local `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Keep the client secret server-side; never add it to HTML or JavaScript. Restart the server after changing the values. Google sign-in requires network access to Google OAuth endpoints.
 
@@ -98,7 +98,7 @@ Start-ScheduledTask -TaskName "NovaHive Local Server"
 
 Alternatively, SMTP values set as Windows user environment variables override the `.env` values. Never put real SMTP credentials in `.env.example`, source code, or the task script.
 
-Accounts are created with an email address and a password of 8–128 characters containing an uppercase letter, a lowercase letter, a number, and a symbol. Passwords are stored as salted scrypt hashes, not plaintext. Sign-in sessions use random, server-side tokens stored hashed in SQLite and an HTTP-only cookie.
+Accounts are created with an email address and a password of 8–128 characters containing an uppercase letter, a lowercase letter, a number, and a symbol. Passwords are stored as salted scrypt hashes, not plaintext. Sign-in sessions use random, server-side tokens stored hashed in SQLite and an HTTP-only cookie. The sign-in form's Remember me option controls whether the session cookie persists for seven days or only for the current browser session.
 
 The shopping dashboard is available to guests. The letters in the Nova Hive wordmark drop into place one at a time on page load unless reduced motion is enabled. The menu button is in the sidebar and moves to the top bar when the sidebar is collapsed. Notifications, theme, sign-in or log-out, and cart controls stay in the top bar. Signed-in users can click their sidebar avatar to choose a profile photo, then save it in Settings; profile photos are limited to 1 MB and PNG, JPEG, or WebP. Users can also edit their username, surname, phone, address, gender, and profile photo under Settings. An account email change takes effect only after entering a six-digit code sent to the new address. Favourites, cart contents, and recently viewed products are stored in the browser. Each product can be added from its product card once; use the cart's +/− controls to adjust its quantity up to 99. The cart and notification panels open near their top-bar buttons with a caret and a blurred backdrop. The Continue to pay action requires a selected payment method, but payment processing is not integrated and no real payment or order is created. The image viewer can zoom and pan the available product photo; add separate image files to a product to show other angles.
 

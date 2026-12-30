@@ -146,7 +146,7 @@ class AuthenticationTests(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), "0.0.0.0 9123")
 
     def test_production_origin_is_accepted_through_trusted_proxy(self):
-        production_origin = "https://nova-hive-rdxi.vercel.app"
+        production_origin = "https://nova-hive-nfzm.vercel.app"
         with patch.object(server, "PUBLIC_BASE_URL", production_origin), patch.object(
             server, "TRUST_PROXY", True
         ):
@@ -264,11 +264,25 @@ class AuthenticationTests(unittest.TestCase):
             self.assertEqual(result["user"]["id"], 1)
             self.assertIn("HttpOnly", headers["Set-Cookie"])
             self.assertIn("SameSite=Lax", headers["Set-Cookie"])
+            self.assertNotIn("Max-Age=", headers["Set-Cookie"])
             self.assertNotIn("requiresCode", result)
             send_email.assert_not_called()
 
         status, _, _ = self.request("/api/logout", {}, self.base_url)
         self.assertEqual(status, 200)
+        status, _, headers = self.request(
+            "/api/login",
+            {
+                "email": "SHOPPER@example.com",
+                "password": "A secure password1!",
+                "remember": True,
+            },
+            self.base_url,
+        )
+        self.assertEqual(status, 200)
+        self.assertIn(f"Max-Age={server.SESSION_LIFETIME}", headers["Set-Cookie"])
+        self.assertIn("HttpOnly", headers["Set-Cookie"])
+        self.request("/api/logout", {}, self.base_url)
         status, result, _ = self.request("/api/me")
         self.assertIsNone(result["user"])
 

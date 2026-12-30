@@ -75,7 +75,7 @@ SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_FROM = os.environ.get("SMTP_FROM", SMTP_USERNAME).strip()
 SMTP_USE_SSL = os.environ.get("SMTP_USE_SSL", "").lower() in ("1", "true", "yes")
 PUBLIC_BASE_URL = os.environ.get(
-    "PUBLIC_BASE_URL", "https://nova-hive-rdxi.vercel.app"
+    "PUBLIC_BASE_URL", "https://nova-hive-nfzm.vercel.app"
 ).rstrip("/")
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "").lower() in ("1", "true", "yes")
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
@@ -489,12 +489,14 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
             and parsed_origin.scheme in ("http", "https")
         )
 
-    def session_cookie(self, token, max_age):
+    def session_cookie(self, token, max_age=None):
         secure = (
             self.headers.get("X-Forwarded-Proto", "").lower() == "https"
             or (TRUST_PROXY and urlsplit(PUBLIC_BASE_URL).scheme == "https")
         )
-        value = f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}"
+        value = f"{SESSION_COOKIE}={token}; Path=/; HttpOnly; SameSite=Lax"
+        if max_age is not None:
+            value += f"; Max-Age={max_age}"
         if secure:
             value += "; Secure"
         return ("Set-Cookie", value)
@@ -1417,10 +1419,11 @@ class StorefrontHandler(SimpleHTTPRequestHandler):
             self.send_json(403, {"error": "Verify your email address to activate your account before signing in."})
             return
         session_token = self.create_session(user["id"])
+        remember = payload.get("remember") is True
         self.send_json(
             200,
             {"user": public_user(user)},
-            [self.session_cookie(session_token, SESSION_LIFETIME)],
+            [self.session_cookie(session_token, SESSION_LIFETIME if remember else None)],
         )
 
     def verify_email(self, payload):

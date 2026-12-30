@@ -18,6 +18,6 @@ services:
       - key: NOVA_HIVE_DATABASE
         value: /var/data/nova_hive.sqlite3
       - key: PUBLIC_BASE_URL
-        value: https://nova-hive-rdxi.vercel.app
+        value: https://nova-hive-nfzm.vercel.app
       - key: TRUST_PROXY
         value: "1"
